@@ -584,17 +584,17 @@ body{background-image:linear-gradient(rgba(5,10,8,.72),rgba(5,10,8,.82)),url(bac
   <p class="subtitle">V1.9.5 右欄配置版 — S0～S7 全劇情・三結局・推箱防黏・6組存檔</p>
   <div class="class-grid">
     <div class="class-card" onclick="startGame('warrior')">
-      <img src="warrior.webp" style="width:100%;border-radius:10px"><h3>🛡️ 聖殿戰士</h3>
+      <img src="warrior.webp" style="width:100%;height:180px;object-fit:cover;object-position:top center;border-radius:10px;display:block"><h3>🛡️ 聖殿戰士</h3>
       <div class="weapon">武器：長劍 & 圓盾</div>
       <div class="desc">高生命與高防禦，近戰橫掃範圍大，技能「旋風斬」可擊退周圍敵人。</div>
     </div>
     <div class="class-card" onclick="startGame('mage')">
-      <img src="mage.webp" style="width:100%;border-radius:10px"><h3>🔮 元素法師</h3>
+      <img src="mage.webp" style="width:100%;height:180px;object-fit:cover;object-position:top center;border-radius:10px;display:block"><h3>🔮 元素法師</h3>
       <div class="weapon">武器：橡木法杖</div>
       <div class="desc">遠距離魔法轟炸，高魔力值，技能「烈焰爆裂」可造成大範圍爆發傷害。</div>
     </div>
     <div class="class-card" onclick="startGame('archer')">
-      <img src="archer.webp" style="width:100%;border-radius:10px"><h3>🏹 精靈遊俠</h3>
+      <img src="archer.webp" style="width:100%;height:180px;object-fit:cover;object-position:top center;border-radius:10px;display:block"><h3>🏹 精靈遊俠</h3>
       <div class="weapon">武器：獵人長弓</div>
       <div class="desc">高敏捷與高暴擊，遠距離精準射擊，技能「三連矢」可瞬間射出多發箭矢。</div>
     </div>
@@ -839,6 +839,12 @@ function toggleVoice() {
 const TILE_SIZE = 48;
 const CANVAS = document.getElementById('gameCanvas');
 const CTX = CANVAS.getContext('2d');
+const SPRITES={};['warrior','mage','archer','elder','merchant','boss','monsters','shop','tablet'].forEach(n=>{const im=new Image();im.src=n+'.webp';SPRITES[n]=im;});
+function drawSprite(name,x,y,size){const im=SPRITES[name];if(!im||!im.complete||!im.naturalWidth)return false;
+ CTX.save();CTX.beginPath();CTX.arc(x,y,size/2,0,Math.PI*2);CTX.clip();
+ const s=Math.min(im.naturalWidth,im.naturalHeight);
+ CTX.drawImage(im,(im.naturalWidth-s)/2,0,s,s,x-size/2,y-size/2,size,size);CTX.restore();
+ CTX.beginPath();CTX.arc(x,y,size/2,0,Math.PI*2);CTX.lineWidth=2;CTX.strokeStyle='#fff';CTX.stroke();return true;}
 const MAP_IMGS={};['village','forest','emerald_forest','snowfield','desert','cave'].forEach(id=>{const im=new Image();im.src={village:'map-grass.webp',forest:'map-grass.webp',emerald_forest:'map-grass.webp',snowfield:'map-snow.webp',desert:'map-desert.webp',cave:'map-cave.webp'}[id];MAP_IMGS[id]=im;});
 
 const ITEMS_DB = {
@@ -3151,17 +3157,18 @@ function render() {
   if (map.npcs) {
     map.npcs.forEach(npc => {
       if (npc.hidden) return;
+      const _sn=npc.id==='elder'?'elder':npc.id==='merchant'||npc.id==='lily_emerald'?'merchant':npc.id==='tablet'?'tablet':'elder';
+      if(!drawSprite(_sn,npc.x,npc.y,npc.id==='tablet'?52:44)){
       CTX.beginPath(); CTX.arc(npc.x, npc.y, 16, 0, Math.PI * 2);
-      CTX.fillStyle = npc.color; CTX.fill();
-      CTX.lineWidth = 2; CTX.strokeStyle = '#fff'; CTX.stroke();
+      CTX.fillStyle = npc.color; CTX.fill();}
       CTX.fillStyle = '#ffd166'; CTX.fillText(npc.name, npc.x, npc.y - 22);
     });
   }
 
   gameState.enemies.forEach(en => {
+    if(!drawSprite(en.type==='boss_golem'?'boss':'monsters',en.x,en.y,en.radius*2.6)){
     CTX.beginPath(); CTX.arc(en.x, en.y, en.radius, 0, Math.PI * 2);
-    CTX.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.color; CTX.fill();
-    CTX.lineWidth = 2; CTX.strokeStyle = '#0d1117'; CTX.stroke();
+    CTX.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.color; CTX.fill();}
     const barW = en.radius * 2.2;
     CTX.fillStyle = '#21262d'; CTX.fillRect(en.x - barW / 2, en.y - en.radius - 12, barW, 5);
     CTX.fillStyle = '#f85149'; CTX.fillRect(en.x - barW / 2, en.y - en.radius - 12, barW * (en.hp / en.maxHp), 5);
@@ -3170,9 +3177,9 @@ function render() {
 
   CTX.save();
   if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0) CTX.globalAlpha = 0.45;
+  if(!drawSprite(p.job,p.x,p.y,p.radius*3.2)){
   CTX.beginPath(); CTX.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-  CTX.fillStyle = p.job === 'warrior' ? '#58a6ff' : (p.job === 'mage' ? '#a371f7' : '#7ee787');
-  CTX.fill(); CTX.lineWidth = 2.5; CTX.strokeStyle = '#ffffff'; CTX.stroke();
+  CTX.fillStyle = '#58a6ff'; CTX.fill();}
   CTX.beginPath(); CTX.arc(p.x + p.facingX * 11, p.y + p.facingY * 11, 4, 0, Math.PI * 2);
   CTX.fillStyle = '#ffd166'; CTX.fill();
   CTX.restore();
