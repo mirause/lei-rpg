@@ -839,6 +839,7 @@ function toggleVoice() {
 const TILE_SIZE = 48;
 const CANVAS = document.getElementById('gameCanvas');
 const CTX = CANVAS.getContext('2d');
+const MAP_IMGS={};['village','forest','emerald_forest','snowfield','desert','cave'].forEach(id=>{const im=new Image();im.src={village:'map-grass.webp',forest:'map-grass.webp',emerald_forest:'map-grass.webp',snowfield:'map-snow.webp',desert:'map-desert.webp',cave:'map-cave.webp'}[id];MAP_IMGS[id]=im;});
 
 const ITEMS_DB = {
   potion_hp: { id: 'potion_hp', name: '生命藥水', type: 'consumable', desc: '恢復 65 點 HP', value: 65, price: 20 },
@@ -3058,12 +3059,15 @@ function render() {
 
   CTX.save();
   CTX.translate(-camX, -camY);
+  const _mi=MAP_IMGS[map.id];
+  if(_mi&&_mi.complete&&_mi.naturalWidth){CTX.drawImage(_mi,0,0,mapPixelW,mapPixelH);
+    CTX.fillStyle='rgba(0,0,0,0.28)';CTX.fillRect(0,0,mapPixelW,mapPixelH);}
 
   for (let r = 0; r < map.rows; r++) {
     for (let c = 0; c < map.cols; c++) {
       const tile = map.grid[r][c], tx = c * TILE_SIZE, ty = r * TILE_SIZE;
       if (tile === 0 || tile === 6) {
-        CTX.fillStyle = map.bg;
+        CTX.fillStyle = 'rgba(0,0,0,0)';
         CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
         if (tile === 6) {
           CTX.strokeStyle = '#7ee787'; CTX.lineWidth = 2;
