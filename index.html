@@ -1,0 +1,3361 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>失落大陸：遠古之謎 (Lost Continent) V1.9.5</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14532d"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #0d1117;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #f0f6fc;
+    touch-action: none;
+  }
+  #gameContainer {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #1a261d;
+  }
+
+  /* 橫向提示遮罩 */
+  #rotatePrompt {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(13, 17, 23, 0.95);
+    z-index: 9999;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+  }
+  @media screen and (orientation: portrait) and (max-width: 768px) {
+    #rotatePrompt { display: flex; }
+  }
+
+  /* 開始畫面右上角 ［］ 按鈕 */
+  .start-top-bar {
+    position: fixed;
+    top: 12px;
+    right: 14px;
+    z-index: 520;
+    display: flex;
+    gap: 8px;
+  }
+  .fs-bracket-btn {
+    background: rgba(22, 27, 34, 0.9);
+    border: 1.5px solid #ffd166;
+    color: #ffd166;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+  }
+  .fs-bracket-btn:active { transform: scale(0.95); background: rgba(255, 209, 102, 0.18); }
+
+  /* 職業選擇標題畫面 */
+  #startScreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, #1e2d24 0%, #0b0f13 100%);
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  #startScreen h1 {
+    font-size: clamp(1.6rem, 3.8vw, 2.7rem);
+    color: #ffd166;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8);
+    margin-bottom: 4px;
+    letter-spacing: 2px;
+  }
+  #startScreen p.subtitle {
+    color: #8b949e;
+    margin-bottom: 14px;
+    font-size: 0.88rem;
+  }
+  .class-grid {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 820px;
+  }
+  .class-card {
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 12px 16px;
+    width: 210px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .class-card:hover, .class-card:active {
+    border-color: #ffd166;
+    background: rgba(255, 209, 102, 0.12);
+    transform: translateY(-3px);
+  }
+  .class-card h3 { color: #ffd166; margin-bottom: 4px; font-size: 1.1rem; }
+  .class-card .weapon { font-size: 0.8rem; color: #58a6ff; margin-bottom: 5px; }
+  .class-card .desc { font-size: 0.76rem; color: #c9d1d9; line-height: 1.35; }
+
+  .quick-slots-wrap {
+    margin-top: 14px;
+    width: 100%;
+    max-width: 660px;
+    background: rgba(13, 17, 23, 0.72);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .quick-slots-title {
+    font-size: 0.82rem;
+    color: #7ee787;
+    margin-bottom: 8px;
+    font-weight: bold;
+  }
+  .slot-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 600px) {
+    .slot-mini-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .slot-mini-btn {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 7px 8px;
+    color: #c9d1d9;
+    font-size: 0.75rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .slot-mini-btn.has-data { border-color: #2ea043; color: #f0f6fc; }
+  .slot-mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* HUD 介面 */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    display: none;
+  }
+  .top-left {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    background: rgba(13, 17, 23, 0.78);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 7px 11px;
+    min-width: 180px;
+    backdrop-filter: blur(4px);
+  }
+  .status-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: bold;
+    margin-bottom: 4px;
+    color: #ffd166;
+  }
+  .bar-wrap {
+    width: 100%;
+    height: 9px;
+    background: #21262d;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-bottom: 3px;
+  }
+  .bar-fill { height: 100%; transition: width 0.15s; }
+  #hpBar { background: linear-gradient(90deg, #da3633, #f85149); width: 100%; }
+  #mpBar { background: linear-gradient(90deg, #1f6feb, #58a6ff); width: 100%; }
+  #spBar { background: linear-gradient(90deg, #2ea043, #56d364); width: 100%; height: 5px; }
+  .bar-text {
+    font-size: 0.7rem;
+    color: #c9d1d9;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .top-center {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    background: rgba(13, 17, 23, 0.72);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 5px 14px;
+    max-width: 38vw;
+  }
+  #zoneTitle { font-size: 0.85rem; font-weight: bold; color: #7ee787; }
+  #questTracker { font-size: 0.73rem; color: #e6edf3; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 右上角：背包 + 地圖（避開最右側欄） */
+  .top-right {
+    position: absolute;
+    top: 10px;
+    right: 128px;
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  /* 右側固定透明條：僅佔螢幕上半部 (50vh) */
+  #sidebarToggleStrip {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 50vh;
+    background: rgba(255, 255, 255, 0.04);
+    border-left: 1px solid rgba(255, 255, 255, 0.15);
+    border-bottom: 1px dashed rgba(255, 209, 102, 0.35);
+    border-bottom-left-radius: 8px;
+    z-index: 35;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  #sidebarToggleStrip:hover, #sidebarToggleStrip:active {
+    background: rgba(255, 209, 102, 0.14);
+  }
+  .strip-indicator {
+    writing-mode: vertical-rl;
+    font-size: 0.68rem;
+    letter-spacing: 2px;
+    color: rgba(240, 246, 252, 0.72);
+    pointer-events: none;
+  }
+
+  /* 右欄面板 */
+  #leftSidebar {
+    position: fixed;
+    top: 118px;
+    right: 26px;
+    width: 96px;
+    background: rgba(13, 17, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 25;
+    pointer-events: auto;
+    backdrop-filter: blur(4px);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  #leftSidebar.collapsed {
+    transform: translateX(140px);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hud-btn {
+    background: rgba(22, 27, 34, 0.9);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #f0f6fc;
+    padding: 6px 8px;
+    border-radius: 7px;
+    font-size: 0.76rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    text-align: center;
+  }
+  .hud-btn.fs-bracket-hud {
+    border-color: #ffd166;
+    color: #ffd166;
+    font-size: 0.86rem;
+  }
+  .hud-btn.active-toggle {
+    border-color: #7ee787;
+    color: #7ee787;
+  }
+  .hud-btn:active { transform: scale(0.95); background: #30363d; }
+
+  /* 虛擬搖桿 (左下) */
+  #joystickZone {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    width: 122px;
+    height: 122px;
+    pointer-events: auto;
+  }
+  #joystickBase {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    position: relative;
+  }
+  #joystickStick {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(255, 209, 102, 0.78);
+    border: 2px solid #fff;
+    position: absolute;
+    top: 37px;
+    left: 37px;
+    pointer-events: none;
+  }
+
+  /* 右下動作按鈕群（避開最右側欄） */
+  .action-pad {
+    position: absolute;
+    bottom: 16px;
+    right: 128px;
+    width: 186px;
+    height: 162px;
+    pointer-events: auto;
+  }
+  .act-btn {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.4);
+    color: white;
+    font-weight: bold;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+  .act-btn:active { transform: scale(0.92); }
+  #btnAttack { width: 70px; height: 70px; bottom: 8px; right: 8px; background: radial-gradient(circle, #da3633, #8e1b18); font-size: 0.95rem; }
+  #btnSkill { width: 54px; height: 54px; bottom: 84px; right: 16px; background: radial-gradient(circle, #1f6feb, #113d7a); font-size: 0.82rem; }
+  #btnDodge { width: 52px; height: 52px; bottom: 12px; right: 88px; background: radial-gradient(circle, #2ea043, #175c24); font-size: 0.8rem; }
+  #btnInteract { width: 48px; height: 48px; bottom: 74px; right: 80px; background: radial-gradient(circle, #d29922, #7d580c); font-size: 0.78rem; }
+  #btnPotion { width: 42px; height: 42px; bottom: 124px; right: 68px; background: radial-gradient(circle, #a371f7, #553098); font-size: 0.72rem; }
+
+  /* 彈出視窗 */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.78);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+    padding: 14px;
+  }
+  .modal-box {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 620px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #30363d;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .modal-header h2 { font-size: 1.08rem; color: #ffd166; }
+  .close-btn {
+    background: #da3633;
+    border: none;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #0d1117;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+  .skill-box {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+  .skill-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.82rem;
+  }
+  .skill-row button {
+    background: #1f6feb;
+    color: white;
+    border: none;
+    padding: 3px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.75rem;
+  }
+  .skill-row button:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+
+  .inv-list { display: flex; flex-direction: column; gap: 6px; }
+  .inv-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #21262d;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #30363d;
+  }
+  .inv-item button {
+    background: #238636;
+    color: white;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.78rem;
+  }
+
+  /* 6 個存檔槽位卡片 */
+  .save-slot-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 520px) {
+    .save-slot-list { grid-template-columns: 1fr; }
+  }
+  .save-slot-card {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .save-slot-card.active-slot { border-color: #ffd166; }
+  .slot-meta { font-size: 0.78rem; color: #c9d1d9; line-height: 1.35; }
+  .slot-btns { display: flex; gap: 6px; }
+  .slot-btns button {
+    flex: 1; border: none; border-radius: 5px; padding: 5px 6px;
+    font-size: 0.75rem; font-weight: bold; color: #fff; cursor: pointer;
+  }
+  .btn-write { background: #238636; }
+  .btn-read { background: #1f6feb; }
+  .btn-read:disabled { background: #21262d; color: #6e7681; cursor: not-allowed; }
+
+  /* 對話框 */
+  #dialogueBox {
+    display: none;
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 92%;
+    max-width: 680px;
+    background: rgba(13, 17, 23, 0.96);
+    border: 2px solid #ffd166;
+    border-radius: 12px;
+    padding: 12px 16px;
+    z-index: 120;
+  }
+  #dlgSpeaker { color: #ffd166; font-weight: bold; margin-bottom: 4px; font-size: 0.98rem; }
+  #dlgText { color: #f0f6fc; font-size: 0.92rem; line-height: 1.5; margin-bottom: 10px; white-space: pre-line; }
+  #dlgActions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .dlg-btn {
+    background: #1f6feb; color: white; border: none;
+    padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer;
+  }
+  .dlg-btn:hover { filter: brightness(1.1); }
+
+  /* 結局演出遮罩 */
+  #endingScreen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, #1f2937 0%, #06090d 100%);
+    z-index: 300;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    text-align: center;
+  }
+  #endingScreen h2 { font-size: 1.8rem; color: #ffd166; margin-bottom: 14px; }
+  #endingLines {
+    max-width: 660px;
+    font-size: 0.96rem;
+    line-height: 1.75;
+    color: #e6edf3;
+    white-space: pre-line;
+    margin-bottom: 22px;
+  }
+
+  /* 浮動提示 */
+  #toast {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 209, 102, 0.94);
+    color: #0d1117;
+    font-weight: bold;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    max-width: 85vw;
+    text-align: center;
+  }
+  textarea {
+    width: 100%; height: 75px; background: #0d1117; color: #7ee787;
+    border: 1px solid #30363d; border-radius: 6px; padding: 8px;
+    font-family: monospace; font-size: 0.74rem; margin: 6px 0;
+  }
+body{background-image:linear-gradient(rgba(5,10,8,.72),rgba(5,10,8,.82)),url(background.webp);background-size:cover;background-position:center;background-attachment:fixed}
+</style>
+</head>
+<body>
+
+<div id="rotatePrompt">
+  <h2 style="color:#ffd166; margin-bottom:10px;">📱 請將手機橫向握持</h2>
+  <p style="color:#c9d1d9;">《失落大陸》專為橫向動作冒險設計，旋轉螢幕即可開始遊玩。</p>
+</div>
+
+<div class="start-top-bar" id="startTopBar">
+  <button class="fs-bracket-btn" onclick="toggleFullscreen()" title="切換隱藏網址列">［］</button>
+</div>
+
+<div id="startScreen">
+  <h1>⚔️ 失落大陸：遠古之謎</h1>
+  <p class="subtitle">V1.9.5 右欄配置版 — S0～S7 全劇情・三結局・推箱防黏・6組存檔</p>
+  <div class="class-grid">
+    <div class="class-card" onclick="startGame('warrior')">
+      <img src="warrior.webp" style="width:100%;border-radius:10px"><h3>🛡️ 聖殿戰士</h3>
+      <div class="weapon">武器：長劍 & 圓盾</div>
+      <div class="desc">高生命與高防禦，近戰橫掃範圍大，技能「旋風斬」可擊退周圍敵人。</div>
+    </div>
+    <div class="class-card" onclick="startGame('mage')">
+      <img src="mage.webp" style="width:100%;border-radius:10px"><h3>🔮 元素法師</h3>
+      <div class="weapon">武器：橡木法杖</div>
+      <div class="desc">遠距離魔法轟炸，高魔力值，技能「烈焰爆裂」可造成大範圍爆發傷害。</div>
+    </div>
+    <div class="class-card" onclick="startGame('archer')">
+      <img src="archer.webp" style="width:100%;border-radius:10px"><h3>🏹 精靈遊俠</h3>
+      <div class="weapon">武器：獵人長弓</div>
+      <div class="desc">高敏捷與高暴擊，遠距離精準射擊，技能「三連矢」可瞬間射出多發箭矢。</div>
+    </div>
+  </div>
+
+  <div class="quick-slots-wrap">
+    <div class="quick-slots-title">📂 快速讀取進度（共 6 個槽位）</div>
+    <div class="slot-mini-grid" id="startSlotsGrid"></div>
+  </div>
+</div>
+
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<div id="hud">
+  <!-- 右側固定透明條：僅佔螢幕上半部 50vh -->
+  <div id="sidebarToggleStrip" onclick="toggleLeftSidebar()" title="隱藏/顯示右欄（上半部）">
+    <span class="strip-indicator" id="stripLabel">右欄 ▶</span>
+  </div>
+
+  <aside id="leftSidebar">
+    <button class="hud-btn fs-bracket-hud" onclick="toggleFullscreen()" title="切換隱藏網址列">［］</button>
+    <button class="hud-btn active-toggle" id="btnSfx" onclick="toggleSfx()">🔊 音效</button>
+    <button class="hud-btn active-toggle" id="btnVoice" onclick="toggleVoice()">🗣️ 語音</button>
+    <button class="hud-btn" onclick="openModal('saveModal')">💾 存檔(6)</button>
+  </aside>
+
+  <div class="top-left">
+    <div class="status-header">
+      <span id="hudName">Lv.1 戰士</span>
+      <span id="hudGold">💰 60</span>
+    </div>
+    <div class="bar-wrap"><div class="bar-fill" id="hpBar"></div></div>
+    <div class="bar-wrap"><div class="bar-fill" id="mpBar"></div></div>
+    <div class="bar-wrap" style="height:5px;"><div class="bar-fill" id="spBar"></div></div>
+    <div class="bar-text">
+      <span id="hpText">HP 140/140</span>
+      <span id="mpText">MP 45/45</span>
+    </div>
+  </div>
+
+  <div class="top-center">
+    <div id="zoneTitle">🏡 01-A 起始村莊</div>
+    <div id="questTracker">任務：與村長對話了解大陸異變</div>
+  </div>
+
+  <!-- 右上角：背包 + 地圖 -->
+  <div class="top-right">
+    <button class="hud-btn" onclick="openModal('bagModal')">🎒 背包</button>
+    <button class="hud-btn" onclick="openModal('mapModal')">🗺️ 地圖</button>
+  </div>
+
+  <div id="joystickZone">
+    <div id="joystickBase">
+      <div id="joystickStick"></div>
+    </div>
+  </div>
+
+  <div class="action-pad">
+    <div class="act-btn" id="btnAttack">⚔️<span style="font-size:0.62rem">攻擊</span></div>
+    <div class="act-btn" id="btnSkill">✨<span style="font-size:0.62rem">技能</span></div>
+    <div class="act-btn" id="btnDodge">💨<span style="font-size:0.62rem">閃避</span></div>
+    <div class="act-btn" id="btnInteract">💬<span style="font-size:0.62rem">互動</span></div>
+    <div class="act-btn" id="btnPotion">🧪<span style="font-size:0.62rem" id="potCount">x3</span></div>
+  </div>
+</div>
+
+<div id="toast">獲得物品！</div>
+
+<div id="dialogueBox">
+  <div id="dlgSpeaker">村長</div>
+  <div id="dlgText">對話內容...</div>
+  <div id="dlgActions"></div>
+</div>
+
+<div id="endingScreen">
+  <h2 id="endingTitle">結局標題</h2>
+  <div id="endingLines"></div>
+  <button class="dlg-btn" style="background:#238636; padding:9px 20px; font-size:0.95rem;" onclick="returnFromEndingToVillage()">回到村莊繼續探索</button>
+</div>
+
+<!-- 背包、屬性與技能樹視窗 -->
+<div class="modal" id="bagModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>🎒 冒險者狀態、技能與背包</h2>
+      <button class="close-btn" onclick="closeModal('bagModal')">關閉</button>
+    </div>
+    <div class="stat-grid" id="charStats"></div>
+    <div class="skill-box" id="skillTreeBox"></div>
+    <div style="margin-bottom:8px; font-size:0.82rem; color:#8b949e;" id="equipDisplay"></div>
+    <h3 style="font-size:0.9rem; color:#58a6ff; margin-bottom:6px;">持有物品</h3>
+    <div class="inv-list" id="invList"></div>
+  </div>
+</div>
+
+<!-- 世界地圖視窗 -->
+<div class="modal" id="mapModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>🗺️ 失落大陸探索路線 (V1.9.5)</h2>
+      <button class="close-btn" onclick="closeModal('mapModal')">關閉</button>
+    </div>
+    <p style="font-size:0.82rem; color:#c9d1d9; margin-bottom:8px;">
+      已開放：<b>起始村莊</b> ➔ <b>新手森林</b> ➔ <b>幽暗洞穴</b> / <b>翡翠森林</b> ➔ <b>北方雪原</b> ➔ <b>烈焰沙漠</b>。
+    </p>
+    <canvas id="minimapCanvas" width="560" height="220" style="width:100%; background:#0d1117; border:1px solid #30363d; border-radius:8px;"></canvas>
+  </div>
+</div>
+
+<!-- 6 槽位存檔視窗 -->
+<div class="modal" id="saveModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>💾 遊戲進度存檔（6 個槽位）</h2>
+      <button class="close-btn" onclick="closeModal('saveModal')">關閉</button>
+    </div>
+    <div class="save-slot-list" id="saveSlotsList"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <span style="font-size:0.8rem; color:#ffd166;">JSON 匯出/匯入槽位：</span>
+      <select id="jsonSlotSelect" style="background:#0d1117; color:#f0f6fc; border:1px solid #30363d; border-radius:5px; padding:4px 8px;">
+        <option value="1">存檔 1</option>
+        <option value="2">存檔 2</option>
+        <option value="3">存檔 3</option>
+        <option value="4">存檔 4</option>
+        <option value="5">存檔 5</option>
+        <option value="6">存檔 6</option>
+      </select>
+      <button class="dlg-btn" style="background:#238636;" onclick="exportSlotJson()">匯出 JSON</button>
+      <button class="dlg-btn" style="background:#d29922;" onclick="importSlotJson()">匯入 JSON</button>
+    </div>
+    <textarea id="saveDataArea" placeholder="選擇槽位並點擊「匯出 JSON」複製存檔；或貼上 JSON 後點擊「匯入 JSON」寫入該槽位..."></textarea>
+  </div>
+</div>
+
+<script>
+// ==================== 右欄隱藏/顯示 ====================
+let leftSidebarVisible = true;
+function toggleLeftSidebar() {
+  leftSidebarVisible = !leftSidebarVisible;
+  const sidebar = document.getElementById('leftSidebar');
+  const label = document.getElementById('stripLabel');
+  sidebar.classList.toggle('collapsed', !leftSidebarVisible);
+  label.innerText = leftSidebarVisible ? '右欄 ▶' : '右欄 ◀';
+}
+
+// ==================== 音效合成器 & 語音系統 ====================
+const AudioEngine = {
+  ctx: null,
+  enabled: true,
+  voiceEnabled: true,
+
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+
+  playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.12) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  },
+
+  sfxAttack() { this.playTone(320, 110, 0.12, 'triangle', 0.14); },
+  sfxSkill() { this.playTone(520, 180, 0.28, 'sawtooth', 0.15); },
+  sfxDodge() { this.playTone(240, 460, 0.14, 'sine', 0.1); },
+  sfxHit() { this.playTone(150, 65, 0.14, 'square', 0.12); },
+  sfxPuzzle() { this.playTone(440, 880, 0.25, 'sine', 0.14); },
+  sfxLevelUp() {
+    this.playTone(440, 440, 0.12, 'triangle', 0.15);
+    setTimeout(() => this.playTone(554.37, 554.37, 0.12, 'triangle', 0.15), 110);
+    setTimeout(() => this.playTone(659.25, 880, 0.25, 'triangle', 0.16), 220);
+  },
+
+  speak(text) {
+    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+    setTimeout(() => {
+      try {
+        window.speechSynthesis.cancel();
+        const cleanText = text.replace(/[^\u4e00-\u9fa5a-zA-Z0-9，。！？：；、…—]/g, '');
+        if (!cleanText) return;
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'zh-TW';
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }, 0);
+  }
+};
+
+function toggleFullscreen() {
+  const docEl = document.documentElement;
+  if (!document.fullscreenElement) {
+    if (docEl.requestFullscreen) {
+      docEl.requestFullscreen().then(() => showToast('［］已隱藏網址列（全螢幕模式）')).catch(() => {
+        window.scrollTo(0, 1);
+        showToast('［］若網址列仍顯示，建議將此頁「加到主畫面」以無網址列模式開啟');
+      });
+    } else {
+      window.scrollTo(0, 1);
+      showToast('［］已嘗試隱藏網址列');
+    }
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().then(() => showToast('［］已退出全螢幕'));
+  }
+}
+
+function toggleSfx() {
+  AudioEngine.enabled = !AudioEngine.enabled;
+  const btn = document.getElementById('btnSfx');
+  btn.innerText = AudioEngine.enabled ? '🔊 音效' : '🔇 靜音';
+  btn.classList.toggle('active-toggle', AudioEngine.enabled);
+}
+
+function toggleVoice() {
+  AudioEngine.voiceEnabled = !AudioEngine.voiceEnabled;
+  const btn = document.getElementById('btnVoice');
+  btn.innerText = AudioEngine.voiceEnabled ? '🗣️ 語音' : '🤫 語音關';
+  btn.classList.toggle('active-toggle', AudioEngine.voiceEnabled);
+  if (!AudioEngine.voiceEnabled && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+}
+
+// ==================== 遊戲資料與地圖 ====================
+const TILE_SIZE = 48;
+const CANVAS = document.getElementById('gameCanvas');
+const CTX = CANVAS.getContext('2d');
+
+const ITEMS_DB = {
+  potion_hp: { id: 'potion_hp', name: '生命藥水', type: 'consumable', desc: '恢復 65 點 HP', value: 65, price: 20 },
+  potion_mp: { id: 'potion_mp', name: '魔力藥水', type: 'consumable', desc: '恢復 45 點 MP', value: 45, price: 20 },
+  sword_iron: { id: 'sword_iron', name: '精鋼長劍', type: 'weapon', desc: '攻擊力 +12', atk: 12, price: 80 },
+  shield_knight: { id: 'shield_knight', name: '騎士圓盾', type: 'armor', desc: '防禦力 +8', def: 8, price: 70 },
+  staff_rune: { id: 'staff_rune', name: '符文法杖', type: 'weapon', desc: '攻擊力 +14', atk: 14, price: 90 },
+  bow_elf: { id: 'bow_elf', name: '精靈短弓', type: 'weapon', desc: '攻擊力 +13', atk: 13, price: 85 },
+  scholar_charm: { id: 'scholar_charm', name: '學者護符', type: 'quest', desc: '莉莉贈送的古樸護符（經驗 +10%）。', price: 0 },
+  emerald_gem: { id: 'emerald_gem', name: '翡翠聖石', type: 'quest', desc: '翡翠森林推箱子謎題獎勵。', price: 0 },
+  frost_crystal: { id: 'frost_crystal', name: '冰霜之晶', type: 'quest', desc: '北方雪原冰晶柱謎題獎勵。', price: 0 },
+  desert_crest: { id: 'desert_crest', name: '烈焰聖徽', type: 'quest', desc: '烈焰沙漠三符文機關解鎖獎勵。', price: 0 },
+  ancient_core: { id: 'ancient_core', name: '遠古核心', type: 'quest', desc: '從森林守護者「岩」身上奪回的核心。', price: 0 }
+};
+
+const MAPS = {
+  village: {
+    id: 'village', name: '🏡 01-A 起始村莊', bg: '#2b4c32', wallColor: '#1b3320', cols: 24, rows: 16,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,3,3,3,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,1,1,1,0,0,0,0,3,3,3,0,0,0,0,1,1,1,0,0,0,1],
+      [1,0,0,1,0,1,0,0,0,0,3,3,3,0,0,0,0,1,0,1,0,0,0,1],
+      [1,0,0,0,3,0,0,0,0,0,3,3,3,0,0,0,0,0,3,0,0,0,0,1],
+      [1,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,3,3,3,0,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,0,0,0,3,3,3,0,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,2,2,2,0,0,0,0,3,3,3,0,0,0,2,2,2,0,0,0,0,1],
+      [1,0,0,2,2,2,0,0,0,0,3,3,3,0,0,0,2,2,2,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,3,3,3,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 22, y: 7, targetMap: 'forest', targetX: 2, targetY: 7, label: '前往新手森林 ➔' },
+      { x: 22, y: 8, targetMap: 'forest', targetX: 2, targetY: 8, label: '前往新手森林 ➔' }
+    ],
+    npcs: [
+      { id: 'elder', name: '村長阿爾文', x: 11 * TILE_SIZE + 24, y: 4 * TILE_SIZE + 24, color: '#ffd166', type: 'quest' },
+      { id: 'merchant', name: '行商莉莉', x: 18 * TILE_SIZE + 24, y: 5 * TILE_SIZE + 24, color: '#58a6ff', type: 'shop' },
+      { id: 'tablet', name: '古代石碑', x: 5 * TILE_SIZE + 24, y: 11 * TILE_SIZE + 24, color: '#a371f7', type: 'sign' }
+    ]
+  },
+
+  forest: {
+    id: 'forest', name: '🌲 01-B 新手森林', bg: '#1c3824', wallColor: '#0e2114', cols: 30, rows: 20,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,1],
+      [1,0,0,1,1,0,0,0,0,3,3,3,3,3,3,0,0,0,0,2,2,2,0,0,0,1,1,0,0,1],
+      [1,0,0,1,1,0,0,0,3,3,0,0,0,0,3,3,0,0,0,0,5,0,0,0,0,1,1,0,0,1],
+      [1,4,0,0,0,0,0,3,3,0,0,0,0,0,0,3,3,3,3,3,5,3,3,3,3,3,3,0,4,1],
+      [1,4,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,5,0,0,0,0,0,3,3,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,2,2,2,2,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 1, y: 7, targetMap: 'village', targetX: 21, targetY: 7, label: '⬅ 返回村莊' },
+      { x: 1, y: 8, targetMap: 'village', targetX: 21, targetY: 8, label: '⬅ 返回村莊' },
+      { x: 28, y: 7, targetMap: 'cave', targetX: 2, targetY: 7, label: '幽暗洞穴 ➔', toCave: true },
+      { x: 28, y: 8, targetMap: 'cave', targetX: 2, targetY: 7, label: '幽暗洞穴 ➔', toCave: true },
+      { x: 28, y: 17, targetMap: 'emerald_forest', targetX: 2, targetY: 7, label: '翡翠森林 ➔' },
+      { x: 28, y: 18, targetMap: 'emerald_forest', targetX: 2, targetY: 7, label: '翡翠森林 ➔' }
+    ],
+    puzzles: [
+      { id: 'altar_fire', element: 'fire', name: '🔥 烈火祭壇', x: 9 * TILE_SIZE + 24, y: 15 * TILE_SIZE + 24, color: '#f85149', pageKey: 'pageFire' },
+      { id: 'altar_water', element: 'water', name: '💧 流水祭壇', x: 15 * TILE_SIZE + 24, y: 16 * TILE_SIZE + 24, color: '#58a6ff', pageKey: 'pageWater' },
+      { id: 'altar_wind', element: 'wind', name: '🌪️ 疾風祭壇', x: 21 * TILE_SIZE + 24, y: 15 * TILE_SIZE + 24, color: '#7ee787', pageKey: 'pageWind' }
+    ],
+    chest: { x: 15 * TILE_SIZE + 24, y: 14 * TILE_SIZE + 24 },
+    enemySpawns: [
+      { type: 'slime', x: 8 * TILE_SIZE, y: 4 * TILE_SIZE },
+      { type: 'wolf', x: 17 * TILE_SIZE, y: 11 * TILE_SIZE },
+      { type: 'goblin_archer', x: 24 * TILE_SIZE, y: 4 * TILE_SIZE }
+    ]
+  },
+
+  emerald_forest: {
+    id: 'emerald_forest', name: '🌿 02 翡翠森林', bg: '#153b2c', wallColor: '#092118', cols: 26, rows: 15,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 1, y: 6, targetMap: 'forest', targetX: 27, targetY: 17, label: '⬅ 新手森林' },
+      { x: 1, y: 7, targetMap: 'forest', targetX: 27, targetY: 17, label: '⬅ 新手森林' },
+      { x: 24, y: 7, targetMap: 'snowfield', targetX: 2, targetY: 7, label: '北方雪原 ➔', toSnow: true },
+      { x: 24, y: 8, targetMap: 'snowfield', targetX: 2, targetY: 7, label: '北方雪原 ➔', toSnow: true }
+    ],
+    npcs: [
+      { id: 'lily_emerald', name: '行商莉莉', x: 4 * TILE_SIZE + 24, y: 4 * TILE_SIZE + 24, color: '#58a6ff', type: 'emerald_lily', hidden: true }
+    ],
+    targets: [{ col: 16, row: 5 }, { col: 16, row: 7 }],
+    enemySpawns: [
+      { type: 'spider', x: 11 * TILE_SIZE, y: 4 * TILE_SIZE },
+      { type: 'spider', x: 12 * TILE_SIZE, y: 10 * TILE_SIZE },
+      { type: 'wolf', x: 19 * TILE_SIZE, y: 7 * TILE_SIZE }
+    ]
+  },
+
+  snowfield: {
+    id: 'snowfield', name: '❄️ 03 北方雪原', bg: '#22384a', wallColor: '#10202e', cols: 26, rows: 15,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 1, y: 6, targetMap: 'emerald_forest', targetX: 23, targetY: 7, label: '⬅ 翡翠森林' },
+      { x: 1, y: 7, targetMap: 'emerald_forest', targetX: 23, targetY: 7, label: '⬅ 翡翠森林' },
+      { x: 24, y: 7, targetMap: 'desert', targetX: 2, targetY: 7, label: '烈焰沙漠 ➔', toDesert: true },
+      { x: 24, y: 8, targetMap: 'desert', targetX: 2, targetY: 7, label: '烈焰沙漠 ➔', toDesert: true }
+    ],
+    icePillars: [
+      { id: 'p_blue', code: 'blue', name: '🔷 藍冰柱', x: 9 * TILE_SIZE + 24, y: 4 * TILE_SIZE + 24, color: '#58a6ff' },
+      { id: 'p_white', code: 'white', name: '❄️ 白霜柱', x: 14 * TILE_SIZE + 24, y: 4 * TILE_SIZE + 24, color: '#f0f6fc' },
+      { id: 'p_purple', code: 'purple', name: '🔮 紫晶柱', x: 19 * TILE_SIZE + 24, y: 4 * TILE_SIZE + 24, color: '#bc8cff' }
+    ],
+    enemySpawns: [
+      { type: 'frost_wolf', x: 11 * TILE_SIZE, y: 9 * TILE_SIZE },
+      { type: 'frost_wolf', x: 17 * TILE_SIZE, y: 10 * TILE_SIZE },
+      { type: 'spider', x: 15 * TILE_SIZE, y: 7 * TILE_SIZE }
+    ]
+  },
+
+  desert: {
+    id: 'desert', name: '🏜️ 04 烈焰沙漠', bg: '#4a3519', wallColor: '#261909', cols: 24, rows: 15,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 1, y: 6, targetMap: 'snowfield', targetX: 23, targetY: 7, label: '⬅ 北方雪原' },
+      { x: 1, y: 7, targetMap: 'snowfield', targetX: 23, targetY: 7, label: '⬅ 北方雪原' }
+    ],
+    npcs: [
+      { id: 'heru', name: '沙漠祭司・赫魯', x: 13 * TILE_SIZE + 24, y: 7 * TILE_SIZE + 24, color: '#d29922', type: 'heru' }
+    ],
+    desertSwitches: [
+      { id: 'sw_sun', code: 'sun', name: '☀️ 日輪符文', x: 8 * TILE_SIZE + 24, y: 10 * TILE_SIZE + 24, color: '#ffd166' },
+      { id: 'sw_sand', code: 'sand', name: '🔥 炎沙符文', x: 13 * TILE_SIZE + 24, y: 10 * TILE_SIZE + 24, color: '#f85149' },
+      { id: 'sw_jar', code: 'jar', name: '🏺 聖罐符文', x: 18 * TILE_SIZE + 24, y: 10 * TILE_SIZE + 24, color: '#d29922' }
+    ],
+    enemySpawns: [
+      { type: 'scorpion', x: 11 * TILE_SIZE, y: 4 * TILE_SIZE },
+      { type: 'scorpion', x: 17 * TILE_SIZE, y: 5 * TILE_SIZE },
+      { type: 'frost_wolf', x: 14 * TILE_SIZE, y: 4 * TILE_SIZE }
+    ]
+  },
+
+  cave: {
+    id: 'cave', name: '🕳️ 01-C 幽暗洞穴 (Boss 領域)', bg: '#1c1926', wallColor: '#0d0b14', cols: 22, rows: 15,
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,4,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    portals: [
+      { x: 1, y: 6, targetMap: 'forest', targetX: 27, targetY: 7, label: '⬅ 離開洞穴', fromCave: true },
+      { x: 1, y: 7, targetMap: 'forest', targetX: 27, targetY: 8, label: '⬅ 離開洞穴', fromCave: true }
+    ],
+    enemySpawns: [
+      { type: 'boss_golem', x: 16 * TILE_SIZE, y: 7 * TILE_SIZE }
+    ]
+  }
+};
+
+// ==================== 遊戲狀態與旗標 ====================
+function createDefaultLore() {
+  return {
+    talkedElderIntro: false,
+    tabletFirstHint: false,
+    forestEntered: false,
+    pageFire: false,
+    pageWind: false,
+    pageWater: false,
+    knowGolemName: false,
+    chestOpened: false,
+    caveEntered: false,
+    golemHintsScholar: false,
+    sawMemory: false,
+    toldGolemPeace: false,
+    pressedElder: false,
+    comfortedElder: false,
+    elderDodgedFourth: false,
+    refusedReward: false,
+    emeraldEntered: false,
+    readJournal: false,
+    journalFamiliar: false,
+    lilyTeacher: false,
+    lilyMotivation: false,
+    talkedLily: 0,
+    snowEntered: false,
+    fourthHint: false,
+    heruHint: false,
+    desertEntered: false,
+    heruExplained: false,
+    heruIdentityDodged: false,
+    heruKnowsElder: false,
+    heruPromise: false,
+    heruTalkedAfterSolve: false
+  };
+}
+
+function createDefaultSide() {
+  return {
+    lilyPromise: false,
+    lilyQuest: false,
+    lilyRewarded: false,
+    tabletAll: false,
+    heruPast: false
+  };
+}
+
+let gameState = {
+  started: false,
+  paused: false,
+  currentMapId: 'village',
+  deathCount: 0,
+  bossIntroPlayed: false,
+  ending: null,
+  player: {
+    job: 'warrior', jobName: '聖殿戰士',
+    x: 11 * TILE_SIZE + 24, y: 8 * TILE_SIZE + 24,
+    facingX: 0, facingY: 1, radius: 16,
+    lv: 1, exp: 0, maxExp: 100, skillPoints: 0,
+    skills: { power: 0, arcane: 0, agility: 0 },
+    hp: 140, maxHp: 140, mp: 45, maxMp: 45, sp: 100, maxSp: 100,
+    baseAtk: 15, baseDef: 6, speed: 210, crit: 0.15, gold: 60,
+    equip: { weapon: null, armor: null },
+    inventory: [{ id: 'potion_hp', count: 3 }, { id: 'potion_mp', count: 2 }],
+    attackCd: 0, skillCd: 0, dodgeTimer: 0, invulnTimer: 0
+  },
+  quest: { step: 0, bossDefeated: false, rewardClaimed: false },
+  puzzle: { sequence: [], solved: false, chestOpened: false },
+  snowPuzzle: { sequence: [], solved: false },
+  desertPuzzle: { sequence: [], solved: false },
+  boxes: [
+    { id: 'b1', x: 11 * TILE_SIZE + 24, y: 5 * TILE_SIZE + 24, radius: 18 },
+    { id: 'b2', x: 13 * TILE_SIZE + 24, y: 7 * TILE_SIZE + 24, radius: 18 }
+  ],
+  emeraldRewarded: false,
+  lilyNotesFound: 0,
+  lore: createDefaultLore(),
+  side: createDefaultSide(),
+  enemies: [],
+  projectiles: [],
+  effects: [],
+  floatingTexts: []
+};
+
+let portalPromptCooldown = 0;
+let bossIntroLock = false;
+let storySessionId = 0;
+
+// ==================== 劇情節點引擎 ====================
+function setFlag(path, value) {
+  const parts = path.split('.');
+  let obj = gameState;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!obj[parts[i]]) obj[parts[i]] = {};
+    obj = obj[parts[i]];
+  }
+  obj[parts[parts.length - 1]] = value;
+}
+
+function runStoryNode(node) {
+  if (!node) {
+    forceUnpauseDialogue();
+    return;
+  }
+  const session = ++storySessionId;
+  if (node.flag) setFlag(node.flag, true);
+
+  let html = '';
+  if (node.choices && node.choices.length > 0) {
+    const validChoices = node.choices.filter(c => !c.condition || c.condition());
+    html = validChoices.map((c, idx) =>
+      `<button class="dlg-btn" style="${c.btnStyle || ''}" onclick="pickStoryChoice(${idx}, ${session})">${c.label}</button>`
+    ).join('');
+    window._currentStoryChoices = validChoices;
+    window._currentStoryParent = node;
+  } else if (node.nextNode) {
+    html = `<button class="dlg-btn" onclick="advanceStoryNext(${session})">繼續</button>`;
+    window._currentNextNode = node.nextNode;
+  } else {
+    html = `<button class="dlg-btn" onclick="finishStoryNode(${session})">確定</button>`;
+    window._currentOnComplete = node.onComplete || null;
+  }
+  openDialogueWithVoice(node.speaker, node.text, html);
+}
+
+function advanceStoryNext(session) {
+  if (session !== storySessionId) return;
+  const next = window._currentNextNode;
+  window._currentNextNode = null;
+  if (next) runStoryNode(next);
+  else forceUnpauseDialogue();
+}
+
+function pickStoryChoice(idx, session) {
+  if (session !== storySessionId) return;
+  const choice = (window._currentStoryChoices || [])[idx];
+  const parent = window._currentStoryParent;
+  window._currentStoryChoices = null;
+  if (!choice) {
+    forceUnpauseDialogue();
+    return;
+  }
+  if (choice.flag) setFlag(choice.flag, true);
+  if (typeof choice.action === 'function') choice.action();
+
+  if (choice.reply) {
+    const afterReply = choice.returnToParent
+      ? () => runStoryNode(parent)
+      : (choice.nextNode ? () => runStoryNode(choice.nextNode) : () => finishStoryNode(session, choice.onComplete));
+    runStoryNode({
+      speaker: choice.reply.speaker || (parent ? parent.speaker : '【旁白】'),
+      text: choice.reply.text,
+      flag: choice.reply.flag,
+      onComplete: afterReply
+    });
+  } else if (choice.nextNode) {
+    runStoryNode(choice.nextNode);
+  } else {
+    finishStoryNode(session, choice.onComplete);
+  }
+}
+
+function finishStoryNode(session, customCb = null) {
+  if (session !== storySessionId) return;
+  const cb = customCb || window._currentOnComplete;
+  window._currentOnComplete = null;
+  window._currentNextNode = null;
+  closeDialogue();
+  if (typeof cb === 'function') cb();
+}
+
+function forceUnpauseDialogue() {
+  bossIntroLock = false;
+  window._currentOnComplete = null;
+  window._currentNextNode = null;
+  window._currentStoryChoices = null;
+  document.getElementById('dialogueBox').style.display = 'none';
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  gameState.paused = false;
+}
+
+function openDialogueWithVoice(speaker, text, actionsHtml) {
+  gameState.paused = true;
+  document.getElementById('dialogueBox').style.display = 'block';
+  document.getElementById('dlgSpeaker').innerText = speaker;
+  document.getElementById('dlgText').innerText = text;
+  document.getElementById('dlgActions').innerHTML = actionsHtml;
+  AudioEngine.speak(`${speaker}：${text}`);
+}
+
+function closeDialogue() {
+  bossIntroLock = false;
+  document.getElementById('dialogueBox').style.display = 'none';
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  gameState.paused = false;
+}
+
+// ==================== S0 ～ S7 完整故事腳本 ====================
+function triggerS0_1Intro() {
+  if (!gameState.started || gameState.currentMapId !== 'village') return;
+  if (gameState.quest.step !== 0 || gameState.lore.talkedElderIntro) return;
+
+  const elder = MAPS.village.npcs.find(n => n.id === 'elder');
+  if (elder) {
+    elder.x = gameState.player.x;
+    elder.y = gameState.player.y - 44;
+  }
+
+  runStoryNode({
+    speaker: '【旁白】',
+    text: '「你踏上失落大陸的第一天，空氣裡有股說不出的鐵鏽味。遠處森林方向，隱約傳來低沉的震動。」',
+    nextNode: {
+      speaker: '村長阿爾文',
+      text: '年輕的冒險者……你來得正好。東邊森林這幾日地動不止，連村裡的水井都泛著黑氣。老石碑昨夜還發了光——這可不是好兆頭。',
+      flag: 'lore.talkedElderIntro',
+      choices: [
+        {
+          label: '石碑發光代表什麼？',
+          returnToParent: true,
+          reply: {
+            speaker: '村長阿爾文',
+            text: '那是千年前留下的警示機制。上一次發光……是我祖父那輩的事了。總之，不是好事。'
+          }
+        },
+        {
+          label: '需要我做什麼？',
+          nextNode: buildS0_2QuestOffer()
+        }
+      ]
+    }
+  });
+}
+
+function buildS0_2QuestOffer() {
+  return {
+    speaker: '村長阿爾文',
+    text: '我老了，走不動了。你願意替村莊走一趟，去幽暗洞穴看看森林守護者怎麼了嗎？',
+    choices: [
+      {
+        label: '我接受。',
+        reply: {
+          speaker: '村長阿爾文',
+          text: '好孩子。穿過新手森林往東，洞穴入口在森林深處。路上小心。\n（低聲）……若你見到巨魔像，別急著動手。牠從前，不是那樣的。'
+        },
+        action: () => {
+          gameState.quest.step = 1;
+          updateQuestText();
+        },
+        onComplete: () => {
+          showToast('任務更新：前往幽暗洞穴，查明森林守護者的異變。');
+          saveToSlot(1, true);
+        }
+      },
+      {
+        label: '讓我考慮一下。',
+        reply: {
+          speaker: '村長阿爾文',
+          text: '不急。但森林的震動，一天比一天強了。'
+        }
+      }
+    ]
+  };
+}
+
+function handleTabletDialogue() {
+  const solvedCount = [gameState.puzzle.solved, gameState.snowPuzzle.solved, gameState.desertPuzzle.solved].filter(Boolean).length;
+  if (solvedCount >= 1 && !gameState.side.tabletAll) {
+    let whisper = '';
+    if (solvedCount === 1) whisper = '火、風、水……你記住了次序。但記憶不只三段。';
+    else if (solvedCount === 2) whisper = '冰封的那位，曾是我最好的朋友。牠比我先學會沉默。';
+    else if (solvedCount === 3 && !gameState.quest.bossDefeated) whisper = '赫魯還在守。他總是這樣，把承諾看得比命重。';
+    else {
+      gameState.side.tabletAll = true;
+      whisper = '最後一枚，在贖罪的人手裡。去問他吧。他等這句話，等了一千年。';
+    }
+    runStoryNode({ speaker: '古代石碑（低語）', text: whisper });
+    return;
+  }
+
+  runStoryNode({
+    speaker: '古代石碑',
+    text: '石碑銘文：森林祭壇依烈火、疾風、流水；雪原冰柱依藍、白、紫；烈焰沙漠符文依日輪、炎沙、聖罐。',
+    choices: [
+      { label: '記住了。' },
+      {
+        label: '這些順序有什麼意義？',
+        flag: 'lore.tabletFirstHint',
+        nextNode: {
+          speaker: '【旁白】',
+          text: '「石碑沉默了片刻，彷彿在斟酌要不要回答。」',
+          nextNode: {
+            speaker: '古代石碑',
+            text: '次序……就是記憶的次序。你現在還不需要懂。'
+          }
+        }
+      }
+    ]
+  });
+}
+
+function handleElderDialogue() {
+  const step = gameState.quest.step;
+  const allThreeMysteries = gameState.puzzle.solved && gameState.snowPuzzle.solved && gameState.desertPuzzle.solved;
+
+  if (step === 0) {
+    if (!gameState.lore.talkedElderIntro) triggerS0_1Intro();
+    else runStoryNode(buildS0_2QuestOffer());
+    return;
+  }
+
+  if (step === 1) {
+    runStoryNode({
+      speaker: '村長阿爾文',
+      text: '往村莊東側走就能進入新手森林。森林有三座古老祭壇，或許對你有幫助。洞穴在最東邊。',
+      choices: [
+        { label: '我這就去。' },
+        {
+          label: '祭壇是做什麼的？',
+          reply: {
+            speaker: '村長阿爾文',
+            text: '老一輩說，那是用來『記住』的。具體怎麼用，石碑上或許有線索。'
+          }
+        }
+      ]
+    });
+    return;
+  }
+
+  if (step === 2) {
+    runStoryNode({
+      speaker: '村長阿爾文',
+      text: '你……真的拿回來了。岩它……走了嗎？',
+      choices: [
+        {
+          label: '牠走得很安詳。牠想起自己的名字了。',
+          flag: 'lore.toldGolemPeace',
+          reply: { speaker: '村長阿爾文', text: '……那就好。那就好。' },
+          nextNode: buildS3_2ElderConfession()
+        },
+        {
+          label: '牠最後說，謝謝我讓牠睡一覺。',
+          reply: { speaker: '村長阿爾文', text: '是嗎……牠終於能睡了。' },
+          nextNode: buildS3_2ElderConfession()
+        },
+        {
+          label: '你好像早就知道牠的事。',
+          flag: 'lore.pressedElder',
+          reply: { speaker: '村長阿爾文', text: '……因為我本該早點告訴你。' },
+          nextNode: buildS3_2ElderConfession()
+        }
+      ]
+    });
+    return;
+  }
+
+  if (gameState.ending) {
+    runStoryNode({
+      speaker: '村長阿爾文',
+      text: '四枚核心的故事已經寫下新的篇章。你想再回顧當時的抉擇，還是看看村莊此刻的變化？',
+      choices: [
+        { label: '再次面對四核心的抉擇', nextNode: buildS7_1Choice() },
+        {
+          label: '看看此刻的村莊餘韻',
+          nextNode: { speaker: '【旁白】', text: `「${getEpilogueText()}」` }
+        },
+        { label: '先這樣就好' }
+      ]
+    });
+    return;
+  }
+
+  if (step === 4 || (step === 3 && allThreeMysteries)) {
+    gameState.quest.step = 4;
+    updateQuestText();
+    runStoryNode(buildS7_1Choice());
+    return;
+  }
+
+  runStoryNode({
+    speaker: '村長阿爾文',
+    text: '翡翠森林在森林東南，聽說有推箱子的古老機關。北方雪原要穿過翡翠森林往北。烈焰沙漠……在雪原更北的盡頭。',
+    choices: [
+      { label: '我出發了。' },
+      {
+        label: '你還好嗎？',
+        reply: { speaker: '村長阿爾文', text: '我守了這秘密一輩子，說出來，反倒輕鬆了。去吧，孩子。' }
+      }
+    ]
+  });
+}
+
+function buildS3_2ElderConfession() {
+  return {
+    speaker: '村長阿爾文',
+    text: '我本該早點告訴你。我是守護者的後裔——最後一個。千年前帶頭拆解核心的學者，是我的祖先。我守著這個村子，是在贖罪。',
+    choices: [
+      {
+        label: '所以你一直在隱瞞？',
+        reply: { speaker: '村長阿爾文', text: '是。我怕說出來，村裡人會把我趕走。也怕……有人會重蹈覆轍。' },
+        nextNode: buildS3_3Advance()
+      },
+      {
+        label: '這不是你的錯。',
+        flag: 'lore.comfortedElder',
+        reply: { speaker: '村長阿爾文', text: '謝謝。但這份債，總得有人還。' },
+        nextNode: buildS3_3Advance()
+      },
+      {
+        label: '（沉默聽著）',
+        nextNode: buildS3_3Advance()
+      }
+    ]
+  };
+}
+
+function buildS3_3Advance() {
+  return {
+    speaker: '村長阿爾文',
+    text: '核心不只一枚。翡翠森林、北方雪原、烈焰沙漠各有一枚，被不同的力量封印著。若你能集齊四枚，或許能讓大陸的季節重新流動。',
+    choices: [
+      {
+        label: '第四枚在哪？',
+        flag: 'lore.elderDodgedFourth',
+        reply: { speaker: '村長阿爾文', text: '……先集齊三枚，剩下的，等我準備好再說。' },
+        nextNode: buildS3_4Reward()
+      },
+      {
+        label: '為什麼是四枚？',
+        reply: { speaker: '村長阿爾文', text: '四位守護者，四段記憶。少一段，大陸就拼不回來。' },
+        nextNode: buildS3_4Reward()
+      }
+    ],
+    action: () => {
+      gameState.quest.step = 3;
+      updateQuestText();
+    }
+  };
+}
+
+function buildS3_4Reward() {
+  return {
+    speaker: '村長阿爾文',
+    text: '這是村莊給你的謝禮。收下吧。',
+    choices: [
+      {
+        label: '謝謝。',
+        action: () => grantElderReward(false),
+        nextNode: {
+          speaker: '【旁白】',
+          text: '「你獲得 300 金幣與 150 經驗值。」\n「任務更新：集齊四枚遠古核心（1/4）。線索指向翡翠森林的推箱機關。」'
+        }
+      },
+      {
+        label: '我不需要獎勵。',
+        flag: 'lore.refusedReward',
+        reply: { speaker: '村長阿爾文', text: '拿著。冒險者也得吃飯。' },
+        action: () => grantElderReward(true),
+        nextNode: {
+          speaker: '【旁白】',
+          text: '「你仍獲得 300 金幣與 150 經驗值。」\n「任務更新：集齊四枚遠古核心（1/4）。線索指向翡翠森林的推箱機關。」'
+        }
+      }
+    ]
+  };
+}
+
+function grantElderReward(refused) {
+  if (gameState.quest.rewardClaimed) return;
+  gameState.quest.rewardClaimed = true;
+  gameState.player.gold += 300;
+  gainExp(150);
+  updateHUD();
+  saveToSlot(1, true);
+}
+
+function buildS7_1Choice() {
+  const canTrueEnding = gameState.deathCount === 0;
+
+  const choiceStage = {
+    speaker: '村長阿爾文',
+    text: '現在你有兩個選擇。',
+    choices: [
+      {
+        label: '把核心還給大陸。',
+        action: () => triggerEnding('rebirth')
+      },
+      {
+        label: '人類應該自己守著這片土地。',
+        action: () => triggerEnding('humanity')
+      },
+      {
+        label: '讓我來守著吧。（真結局・零死亡）',
+        condition: () => canTrueEnding,
+        btnStyle: 'background:#8957e5;',
+        action: () => triggerEnding('fifth_guardian')
+      }
+    ]
+  };
+
+  return {
+    speaker: '村長阿爾文',
+    text: '你集齊了……不，還差一枚。最後那枚，在我這裡。是我祖先奪走的，我守了它一輩子。',
+    choices: [
+      {
+        label: '為什麼不早說？',
+        reply: { speaker: '村長阿爾文', text: '我怕。怕你拿走它，也怕你不拿。' },
+        nextNode: choiceStage
+      },
+      {
+        label: '現在呢？',
+        reply: { speaker: '村長阿爾文', text: '現在……該做決定了。' },
+        nextNode: choiceStage
+      },
+      {
+        label: '（等他繼續說）',
+        nextNode: choiceStage
+      }
+    ]
+  };
+}
+
+function triggerEnding(type) {
+  gameState.ending = type;
+  const screen = document.getElementById('endingScreen');
+  const titleEl = document.getElementById('endingTitle');
+  const linesEl = document.getElementById('endingLines');
+
+  if (type === 'rebirth') {
+    titleEl.innerText = '結局 A：大陸重生';
+    linesEl.innerText =
+      '村長阿爾文（微笑，取出最後一枚核心）：「好。這一天，我等了一輩子。」\n\n' +
+      '四枚核心同時共鳴，白光吞沒了整個村莊。\n' +
+      '季節的風，第一次重新流動。\n' +
+      '巨魔像的碎石重新聚合，牠睜開眼，輕聲說：『歡迎回來，大陸。』\n' +
+      '村長化為光點，微笑消散——他終於贖完罪。\n' +
+      '失落的大陸，第一次不再失落。';
+    AudioEngine.speak('結局 A，大陸重生。四枚核心同時共鳴，季節的風第一次重新流動。');
+  } else if (type === 'humanity') {
+    titleEl.innerText = '結局 B：人的時代';
+    linesEl.innerText =
+      '村長阿爾文（愣住，隨即大笑）：「也對。大陸不該只靠記憶活著。」\n\n' +
+      '四枚核心被封存於村莊石碑下，成為新的警示。\n' +
+      '守護者睡了，但這一次，是人類自己守著這片土地。\n' +
+      '石碑之靈：「若有一天你們需要我們，我們還在。」';
+    AudioEngine.speak('結局 B，人的時代。四枚核心被封存於村莊石碑下，成為新的警示。');
+  } else {
+    titleEl.innerText = '真結局：第五位守護者';
+    linesEl.innerText =
+      '村長阿爾文（愣住，隨即跪下）：「原來……等的就是你。」\n\n' +
+      '四枚核心融入你的體內，你的身影發出微光。\n' +
+      '大陸的季節恢復流動，而你，成為新的記憶容器。\n' +
+      '從今以後，你不再只是冒險者——你是第五位守護者。';
+    AudioEngine.speak('真結局，第五位守護者。四枚核心融入你的體內，你成為新的記憶容器。');
+  }
+
+  saveToSlot(1, true);
+  gameState.paused = true;
+  screen.style.display = 'flex';
+}
+
+function getEpilogueText() {
+  if (gameState.ending === 'rebirth') return '村長的位子空了。村民們在石碑旁種了一棵樹。';
+  if (gameState.ending === 'humanity') return '石碑下埋著四枚核心。孩子們偶爾會來摸一摸，說石頭是溫的。';
+  return '你站在村口，風穿過身體。你知道，這次換你記得一切。';
+}
+
+function returnFromEndingToVillage() {
+  document.getElementById('endingScreen').style.display = 'none';
+  bossIntroLock = false;
+  gameState.paused = false;
+  enterMap('village', 11, 8);
+  runStoryNode({ speaker: '【旁白】', text: `「${getEpilogueText()}」` });
+}
+
+function handleLilyDialogue(isEmerald = false) {
+  gameState.lore.talkedLily = (gameState.lore.talkedLily || 0) + 1;
+
+  if (isEmerald) {
+    if (gameState.side.lilyQuest && gameState.lilyNotesFound >= 3 && !gameState.side.lilyRewarded) {
+      runStoryNode({
+        speaker: '行商莉莉',
+        text: '三頁都齊了……這確實是他的字。\n我賣東西是為了走遍大陸找老師的下落。錢？錢只是門票。',
+        choices: [
+          {
+            label: '他可能已經……',
+            reply: { speaker: '行商莉莉', text: '我知道。但總得有人走到最後一步，對吧？' },
+            nextNode: buildLilyRewardNode()
+          },
+          {
+            label: '（把殘頁交給她）',
+            nextNode: buildLilyRewardNode()
+          }
+        ]
+      });
+      return;
+    }
+
+    runStoryNode({
+      speaker: '行商莉莉',
+      text: '這手記的字跡……和我老師一模一樣。原來他當年找的就是這個。',
+      choices: [
+        {
+          label: '你老師是誰？',
+          flag: 'lore.lilyTeacher',
+          reply: { speaker: '行商莉莉', text: '一個固執的老學者。他說要去『把歷史還回去』，然後就沒回來了。' },
+          nextNode: buildLilyFollowup()
+        },
+        {
+          label: '你怎麼會在這裡？',
+          flag: 'lore.lilyMotivation',
+          reply: { speaker: '行商莉莉', text: '我賣東西是為了走遍大陸找老師的下落。錢？錢只是門票。' },
+          nextNode: buildLilyFollowup()
+        }
+      ]
+    });
+    return;
+  }
+
+  if (gameState.lore.talkedLily >= 3 && !gameState.side.lilyQuest) {
+    runStoryNode({
+      speaker: '行商莉莉',
+      text: '幫我個忙。翡翠森林裡有我老師留下的手記殘頁，共三頁。我出不去，你替我找找？',
+      choices: [
+        { label: '舉手之勞。', flag: 'side.lilyQuest' },
+        {
+          label: '報酬呢？',
+          flag: 'side.lilyQuest',
+          reply: { speaker: '行商莉莉', text: '找到三頁，送你一件好東西。商人說話算話。' }
+        }
+      ]
+    });
+    return;
+  }
+
+  runStoryNode({
+    speaker: '行商莉莉',
+    text: `歡迎光臨！出門在外一定要備足藥水。目前持有金幣 ${gameState.player.gold} G。`,
+    choices: [
+      { label: '買生命藥水 (20G)', action: () => buyItem('potion_hp', 20), returnToParent: true },
+      { label: '買魔力藥水 (20G)', action: () => buyItem('potion_mp', 20), returnToParent: true },
+      { label: '離開' }
+    ]
+  });
+}
+
+function buildLilyFollowup() {
+  return {
+    speaker: '行商莉莉',
+    text: '如果你之後找到更多他的手記，告訴我。拜託了。',
+    choices: [
+      { label: '我會的。', flag: 'side.lilyPromise' },
+      {
+        label: '你自己也可以找。',
+        reply: { speaker: '行商莉莉', text: '我試過了。有些地方，不是商人進得去的。' }
+      }
+    ]
+  };
+}
+
+function buildLilyRewardNode() {
+  return {
+    speaker: '【旁白】',
+    text: '「莉莉收下殘頁，遞給你一枚古樸的護符。」',
+    nextNode: {
+      speaker: '行商莉莉',
+      text: '學者護符。戴上它，你會學得更快。',
+      flag: 'side.lilyRewarded',
+      action: () => {
+        addItem('scholar_charm', 1);
+        updateHUD();
+      },
+      nextNode: {
+        speaker: '【旁白】',
+        text: '「你獲得學者護符（經驗 +10%）。」'
+      }
+    }
+  };
+}
+
+function handleHeruDialogue() {
+  if (gameState.desertPuzzle.solved && gameState.lore.heruTalkedAfterSolve) {
+    runStoryNode({
+      speaker: '沙漠祭司・赫魯',
+      text: '你還想聽？也罷。我曾是守護者的侍從。裂變後，我自願留守沙漠看管核心。',
+      choices: [
+        {
+          label: '你不恨人類嗎？',
+          flag: 'side.heruPast',
+          reply: { speaker: '沙漠祭司・赫魯', text: '恨過。後來發現，恨不能讓季節回來。守著，至少還有點用。' },
+          nextNode: buildHeruLastLine()
+        },
+        {
+          label: '那位守護者現在怎樣了？',
+          reply: { speaker: '沙漠祭司・赫魯', text: '睡著。睡得很沉。等四枚核心歸位，牠會醒的。' },
+          nextNode: buildHeruLastLine()
+        }
+      ]
+    });
+    return;
+  }
+
+  if (gameState.desertPuzzle.solved) {
+    gameState.lore.heruTalkedAfterSolve = true;
+    runStoryNode({
+      speaker: '沙漠祭司・赫魯',
+      text: '千年來第一個。核心給你——但聽我一句：集齊四枚後，別急著啟動。先問問村長，他欠大陸一個交代。',
+      choices: [
+        {
+          label: '你知道村長的事？',
+          flag: 'lore.heruKnowsElder',
+          reply: { speaker: '沙漠祭司・赫魯', text: '我知道的比你以為的多。但我不是當事人，輪不到我說。' }
+        },
+        {
+          label: '你為什麼守在這裡？',
+          flag: 'lore.heruPromise',
+          reply: { speaker: '沙漠祭司・赫魯', text: '我不是在守機關，我是在守一個承諾。有人總得記得。' }
+        }
+      ]
+    });
+    return;
+  }
+
+  runStoryNode({
+    speaker: '沙漠祭司・赫魯',
+    text: '活人？稀客。三符文機關守了千年，沒人解得開。你若想拿核心，先證明你懂『次序』的意義。',
+    choices: [
+      {
+        label: '次序有什麼意義？',
+        flag: 'lore.heruExplained',
+        reply: { speaker: '沙漠祭司・赫魯', text: '日輪照亮方向，炎沙埋藏過去，聖罐盛裝未來。順序錯了，沙暴會吞了你。' },
+        nextNode: { speaker: '沙漠祭司・赫魯', text: '去吧。石台會告訴你對錯。' }
+      },
+      {
+        label: '你是誰？',
+        flag: 'lore.heruIdentityDodged',
+        reply: { speaker: '沙漠祭司・赫魯', text: '一個守承諾的人。僅此而已。' },
+        nextNode: { speaker: '沙漠祭司・赫魯', text: '去吧。石台會告訴你對錯。' }
+      },
+      {
+        label: '我來取核心。',
+        reply: { speaker: '沙漠祭司・赫魯', text: '口氣不小。先解開機關再說。\n去吧。石台會告訴你對錯。' }
+      }
+    ]
+  });
+}
+
+function buildHeruLastLine() {
+  return {
+    speaker: '沙漠祭司・赫魯',
+    text: '去吧。村長在等你。這次，別讓他再逃避了。',
+    action: () => {
+      gameState.quest.step = 4;
+      updateQuestText();
+    },
+    nextNode: {
+      speaker: '【旁白】',
+      text: '「任務更新：集齊四枚核心（3/4）。最後一枚的線索，在村長身上。」'
+    }
+  };
+}
+
+function onMapFirstEnter(mapId) {
+  if (mapId === 'forest' && !gameState.lore.forestEntered) {
+    gameState.lore.forestEntered = true;
+    runStoryNode({ speaker: '【旁白】', text: '「林間霧氣比記憶中濃。樹皮上刻著歪斜的符文，像是有人匆忙留下的警告。」' });
+  } else if (mapId === 'cave' && !gameState.lore.caveEntered) {
+    gameState.lore.caveEntered = true;
+    runStoryNode({ speaker: '【旁白】', text: '「洞壁上有巨大的爪痕，一路延伸到深處。空氣裡除了焦味，還有一種類似嘆息的聲音。」' });
+  } else if (mapId === 'emerald_forest' && !gameState.lore.emeraldEntered) {
+    gameState.lore.emeraldEntered = true;
+    runStoryNode({ speaker: '【旁白】', text: '「這裡的樹比新手森林高出一倍，光線透不進來。地上散落著刻有量尺與圓規圖案的石塊——像是某種研究場地。」' });
+  } else if (mapId === 'snowfield' && !gameState.lore.snowEntered) {
+    gameState.lore.snowEntered = true;
+    runStoryNode({ speaker: '【旁白】', text: '「雪原安靜得過分。三根冰柱立在開闊處，表面流轉著不同顏色的光。」' });
+  } else if (mapId === 'desert' && !gameState.lore.desertEntered) {
+    gameState.lore.desertEntered = true;
+    runStoryNode({ speaker: '【旁白】', text: '「沙丘之間立著三座刻滿符文的石台。遠處，一個披著破布的人影坐在岩石上，靜靜看著你。」' });
+  }
+}
+
+// ==================== 巨魔像戰前對話與擊敗演出 ====================
+function triggerBossIntroDialogue(golem) {
+  if (gameState.bossIntroPlayed || bossIntroLock) return;
+  bossIntroLock = true;
+  gameState.bossIntroPlayed = true;
+  gameState.paused = true;
+
+  const resumeBattle = () => {
+    bossIntroLock = false;
+    gameState.paused = false;
+  };
+
+  const followUpLine = {
+    speaker: '巨魔像',
+    text: '痛。好痛。是誰……奪走了……我的……名字……',
+    nextNode: {
+      speaker: '【旁白】',
+      text: '「牠的雙眼紅光大盛，朝你撲了過來。」',
+      onComplete: resumeBattle
+    }
+  };
+
+  runStoryNode({
+    speaker: '【旁白】',
+    text: '「巨大的身影從陰影中緩緩站起。牠的胸口，有一個空洞。」',
+    nextNode: {
+      speaker: '巨魔像',
+      text: '……走。別、靠近。核心……不在我這……卻又……在我這……',
+      choices: [
+        {
+          label: '你就是森林守護者？',
+          reply: { speaker: '巨魔像', text: '守護……者？我……守不住了……' },
+          nextNode: followUpLine
+        },
+        {
+          label: '是誰奪走你的核心？',
+          flag: 'lore.golemHintsScholar',
+          reply: { speaker: '巨魔像', text: '人……學者……為了……研究……' },
+          nextNode: followUpLine
+        },
+        {
+          label: '我要幫你。',
+          reply: { speaker: '巨魔像', text: '幫……？太遲了……痛……好痛……' },
+          nextNode: followUpLine
+        }
+      ]
+    }
+  });
+}
+
+function triggerBossDefeatedSequence() {
+  gameState.quest.bossDefeated = true;
+  gameState.quest.step = 2;
+  addItem('ancient_core', 1);
+  updateQuestText();
+
+  const afterGolem = {
+    speaker: '【旁白】',
+    text: '「牠化為碎石，中央靜靜躺著一枚溫熱的遠古核心。核心上刻著一行小字：『歸還者，將被大陸記住。』」\n「你取得了遠古核心。」',
+    nextNode: {
+      speaker: '【旁白】',
+      text: '「千年前，裂變之夜。」\n「有人類學者為了研究，強行拆解守護者核心。」\n「巨魔像擋在同伴面前，核心被生生扯出。」\n「從那天起，大陸的季節開始錯亂。」\n「而牠，失去了名字。」',
+      flag: 'lore.sawMemory',
+      onComplete: () => {
+        bossIntroLock = false;
+        gameState.paused = false;
+        saveToSlot(1, true);
+        showToast('🏆 獲得遠古核心！快回村莊向村長報告。');
+      }
+    }
+  };
+
+  runStoryNode({
+    speaker: '【旁白】',
+    text: '「巨魔像的動作戛然而止，單膝跪地。」',
+    nextNode: {
+      speaker: '巨魔像',
+      text: '啊……原來是你。我記起來了……我叫……岩。謝謝你……讓我……睡一覺。',
+      choices: [
+        {
+          label: '睡吧，岩。',
+          reply: { speaker: '巨魔像', text: '……好。這次，夢裡……沒有火……' },
+          nextNode: afterGolem
+        },
+        {
+          label: '（沉默）',
+          nextNode: afterGolem
+        }
+      ]
+    }
+  });
+}
+
+// ==================== 6 槽位存檔管理 ====================
+const SLOT_KEY_PREFIX = 'lost_continent_v195_slot_';
+
+function getSlotData(slotNum) {
+  const raw = localStorage.getItem(SLOT_KEY_PREFIX + slotNum);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function buildSnapshot(slotNum) {
+  return {
+    slot: slotNum,
+    savedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+    currentMapId: gameState.currentMapId,
+    deathCount: gameState.deathCount,
+    bossIntroPlayed: gameState.bossIntroPlayed,
+    ending: gameState.ending,
+    player: JSON.parse(JSON.stringify(gameState.player)),
+    quest: JSON.parse(JSON.stringify(gameState.quest)),
+    puzzle: JSON.parse(JSON.stringify(gameState.puzzle)),
+    snowPuzzle: JSON.parse(JSON.stringify(gameState.snowPuzzle)),
+    desertPuzzle: JSON.parse(JSON.stringify(gameState.desertPuzzle)),
+    boxes: JSON.parse(JSON.stringify(gameState.boxes)),
+    emeraldRewarded: gameState.emeraldRewarded,
+    lilyNotesFound: gameState.lilyNotesFound,
+    lore: JSON.parse(JSON.stringify(gameState.lore)),
+    side: JSON.parse(JSON.stringify(gameState.side))
+  };
+}
+
+function saveToSlot(slotNum, silent = false) {
+  if (!gameState.started) return;
+  localStorage.setItem(SLOT_KEY_PREFIX + slotNum, JSON.stringify(buildSnapshot(slotNum)));
+  renderSaveSlotsUI();
+  renderStartSlotsUI();
+  if (!silent) showToast(`💾 已存入「存檔 ${slotNum}」！`);
+}
+
+function loadFromSlot(slotNum) {
+  const data = getSlotData(slotNum);
+  if (!data) { showToast(`存檔 ${slotNum} 為空`); return; }
+  applySaveData(data);
+  closeModal('saveModal');
+  showToast(`📂 已讀取「存檔 ${slotNum}」！`);
+}
+
+function exportSlotJson() {
+  const slotNum = Number(document.getElementById('jsonSlotSelect').value);
+  const data = getSlotData(slotNum);
+  if (!data) { showToast(`存檔 ${slotNum} 目前沒有資料`); return; }
+  document.getElementById('saveDataArea').value = JSON.stringify(data);
+  showToast(`✅ 已匯出「存檔 ${slotNum}」JSON！`);
+}
+
+function importSlotJson() {
+  const slotNum = Number(document.getElementById('jsonSlotSelect').value);
+  const raw = document.getElementById('saveDataArea').value.trim();
+  if (!raw) { showToast('請先貼上 JSON 存檔碼'); return; }
+  try {
+    const parsed = JSON.parse(raw);
+    parsed.slot = slotNum;
+    localStorage.setItem(SLOT_KEY_PREFIX + slotNum, JSON.stringify(parsed));
+    renderSaveSlotsUI();
+    renderStartSlotsUI();
+    showToast(`🎉 已匯入至「存檔 ${slotNum}」！`);
+  } catch (e) {
+    showToast('❌ JSON 格式錯誤');
+  }
+}
+
+function renderStartSlotsUI() {
+  const grid = document.getElementById('startSlotsGrid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 6; i++) {
+    const d = getSlotData(i);
+    const btn = document.createElement('button');
+    btn.className = 'slot-mini-btn' + (d ? ' has-data' : '');
+    btn.disabled = !d;
+    btn.onclick = () => loadFromSlot(i);
+    if (d) {
+      const mName = MAPS[d.currentMapId]?.name || d.currentMapId;
+      btn.innerHTML = `<b>存檔 ${i}</b>：Lv.${d.player.lv} ${d.player.jobName}<br><span style="color:#8b949e;">${mName}</span>`;
+    } else {
+      btn.innerHTML = `<b>存檔 ${i}</b>：<span style="color:#6e7681;">空白槽位</span>`;
+    }
+    grid.appendChild(btn);
+  }
+}
+
+function renderSaveSlotsUI() {
+  const wrap = document.getElementById('saveSlotsList');
+  wrap.innerHTML = '';
+  for (let i = 1; i <= 6; i++) {
+    const d = getSlotData(i);
+    const card = document.createElement('div');
+    card.className = 'save-slot-card' + (d ? ' active-slot' : '');
+    const info = d
+      ? `<b>存檔 ${i}</b>（${d.savedAt}）<br>Lv.${d.player.lv} ${d.player.jobName}｜💰${d.player.gold}｜${MAPS[d.currentMapId]?.name || ''}`
+      : `<b>存檔 ${i}</b><br><span style="color:#6e7681;">尚無進度</span>`;
+    card.innerHTML = `
+      <div class="slot-meta">${info}</div>
+      <div class="slot-btns">
+        <button class="btn-write" onclick="saveToSlot(${i})">儲存至此</button>
+        <button class="btn-read" ${d ? '' : 'disabled'} onclick="loadFromSlot(${i})">讀取進度</button>
+      </div>
+    `;
+    wrap.appendChild(card);
+  }
+}
+
+renderStartSlotsUI();
+
+// ==================== 遊戲核心邏輯 ====================
+function startGame(job) {
+  AudioEngine.init();
+  bossIntroLock = false;
+  gameState.paused = false;
+  const p = gameState.player;
+  p.job = job;
+  if (job === 'warrior') {
+    p.jobName = '聖殿戰士'; p.maxHp = 140; p.hp = 140; p.maxMp = 45; p.mp = 45; p.baseAtk = 16; p.baseDef = 8; p.speed = 205;
+  } else if (job === 'mage') {
+    p.jobName = '元素法師'; p.maxHp = 95; p.hp = 95; p.maxMp = 100; p.mp = 100; p.baseAtk = 20; p.baseDef = 3; p.speed = 200;
+  } else if (job === 'archer') {
+    p.jobName = '精靈遊俠'; p.maxHp = 110; p.hp = 110; p.maxMp = 65; p.mp = 65; p.baseAtk = 17; p.baseDef = 5; p.speed = 235; p.crit = 0.25;
+  }
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('startTopBar').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  gameState.started = true;
+  enterMap('village', 11, 8);
+  updateHUD();
+  setTimeout(() => triggerS0_1Intro(), 2000);
+}
+
+function findSafeSpawnPoint(map, tileX, tileY) {
+  const candidates = [
+    [tileX, tileY],
+    [tileX + 1, tileY], [tileX - 1, tileY],
+    [tileX, tileY + 1], [tileX, tileY - 1],
+    [2, 7], [2, 8], [3, 7], [3, 8], [11, 8]
+  ];
+  for (const [cx, cy] of candidates) {
+    if (cy >= 0 && cy < map.rows && cx >= 0 && cx < map.cols) {
+      const tile = map.grid[cy][cx];
+      const px = cx * TILE_SIZE + 24;
+      const py = cy * TILE_SIZE + 24;
+      if (tile !== 1 && tile !== 2 && !checkMapCollision(map, px, py, gameState.player.radius)) {
+        return { x: px, y: py };
+      }
+    }
+  }
+  return { x: 2 * TILE_SIZE + 24, y: 7 * TILE_SIZE + 24 };
+}
+
+function enterMap(mapId, tileX, tileY) {
+  try {
+    const map = MAPS[mapId] || MAPS.village;
+    gameState.currentMapId = map.id;
+    bossIntroLock = false;
+    portalPromptCooldown = 1.2;
+
+    const safePos = findSafeSpawnPoint(map, tileX, tileY);
+    gameState.player.x = safePos.x;
+    gameState.player.y = safePos.y;
+    gameState.projectiles = [];
+    gameState.enemies = [];
+
+    if (map.enemySpawns) {
+      map.enemySpawns.forEach(sp => {
+        if (sp.type === 'boss_golem' && gameState.quest.bossDefeated) return;
+        gameState.enemies.push(createEnemy(sp.type, sp.x, sp.y));
+      });
+    }
+
+    if (map.id === 'emerald_forest' && map.npcs) {
+      const lilyNpc = map.npcs.find(n => n.id === 'lily_emerald');
+      if (lilyNpc) lilyNpc.hidden = !(gameState.lore.readJournal && gameState.lore.talkedLily >= 2);
+    }
+
+    document.getElementById('zoneTitle').innerText = map.name;
+    gameState.paused = false;
+    onMapFirstEnter(map.id);
+    saveToSlot(1, true);
+  } catch (err) {
+    gameState.paused = false;
+    console.error(err);
+  }
+}
+
+function createEnemy(type, x, y) {
+  if (type === 'slime') return { type, name: '森林史萊姆', x, y, radius: 15, hp: 45, maxHp: 45, atk: 10, def: 1, speed: 75, exp: 25, gold: 12, color: '#56d364', aiTimer: 0, hitFlash: 0 };
+  if (type === 'wolf') return { type, name: '疾風野狼', x, y, radius: 16, hp: 65, maxHp: 65, atk: 16, def: 2, speed: 155, exp: 40, gold: 20, color: '#8b949e', aiTimer: 0, hitFlash: 0 };
+  if (type === 'frost_wolf') return { type, name: '冰晶狼', x, y, radius: 17, hp: 95, maxHp: 95, atk: 22, def: 4, speed: 170, exp: 65, gold: 35, color: '#79c0ff', aiTimer: 0, hitFlash: 0 };
+  if (type === 'scorpion') return { type, name: '烈焰蠍', x, y, radius: 18, hp: 115, maxHp: 115, atk: 25, def: 5, speed: 150, exp: 80, gold: 45, color: '#ff7b72', aiTimer: 0, hitFlash: 0 };
+  if (type === 'spider') return { type, name: '翡翠毒蛛', x, y, radius: 17, hp: 85, maxHp: 85, atk: 20, def: 3, speed: 135, exp: 55, gold: 28, color: '#a371f7', aiTimer: 0, hitFlash: 0 };
+  if (type === 'goblin_archer') return { type, name: '哥布林弓手', x, y, radius: 15, hp: 55, maxHp: 55, atk: 14, def: 2, speed: 95, exp: 35, gold: 18, color: '#d29922', aiTimer: 1.5, hitFlash: 0 };
+  if (type === 'boss_golem') return { type, name: '【BOSS】森林守護者・巨魔像', x, y, radius: 32, hp: 420, maxHp: 420, atk: 26, def: 6, speed: 85, exp: 250, gold: 150, color: '#f85149', aiTimer: 2.0, state: 'chase', dashVx: 0, dashVy: 0, hitFlash: 0 };
+}
+
+function getPlayerAtk() {
+  const p = gameState.player;
+  let atk = p.baseAtk + (p.lv - 1) * 4 + p.skills.power * 5;
+  if (p.equip.weapon) atk += ITEMS_DB[p.equip.weapon].atk;
+  return atk;
+}
+
+function getPlayerDef() {
+  const p = gameState.player;
+  let def = p.baseDef + (p.lv - 1) * 2 + Math.floor(p.skills.agility * 1.5);
+  if (p.equip.armor) def += ITEMS_DB[p.equip.armor].def;
+  return def;
+}
+
+function getPlayerSpeed() {
+  return gameState.player.speed + gameState.player.skills.agility * 14;
+}
+
+function upgradeSkill(key) {
+  const p = gameState.player;
+  if (p.skillPoints <= 0) return;
+  p.skillPoints--;
+  p.skills[key]++;
+  if (key === 'arcane') { p.maxMp += 15; p.mp = p.maxMp; }
+  AudioEngine.sfxPuzzle();
+  updateHUD();
+  renderBagModal();
+}
+
+function addItem(itemId, count = 1) {
+  const existing = gameState.player.inventory.find(i => i.id === itemId);
+  if (existing) existing.count += count;
+  else gameState.player.inventory.push({ id: itemId, count });
+  updateHUD();
+}
+
+function useItem(itemId) {
+  const idx = gameState.player.inventory.findIndex(i => i.id === itemId);
+  if (idx === -1) return;
+  const item = ITEMS_DB[itemId];
+  const p = gameState.player;
+
+  if (item.type === 'consumable') {
+    if (itemId === 'potion_hp') {
+      if (p.hp >= p.maxHp) { showToast('生命值已滿！'); return; }
+      p.hp = Math.min(p.maxHp, p.hp + item.value);
+      addFloatingText(p.x, p.y - 20, `+${item.value} HP`, '#56d364');
+      AudioEngine.sfxPuzzle();
+    } else if (itemId === 'potion_mp') {
+      if (p.mp >= p.maxMp) { showToast('魔力值已滿！'); return; }
+      p.mp = Math.min(p.maxMp, p.mp + item.value);
+      addFloatingText(p.x, p.y - 20, `+${item.value} MP`, '#58a6ff');
+      AudioEngine.sfxPuzzle();
+    }
+    gameState.player.inventory[idx].count--;
+    if (gameState.player.inventory[idx].count <= 0) gameState.player.inventory.splice(idx, 1);
+  } else if (item.type === 'weapon') {
+    p.equip.weapon = itemId;
+    showToast(`已裝備：${item.name}`);
+  } else if (item.type === 'armor') {
+    p.equip.armor = itemId;
+    showToast(`已裝備：${item.name}`);
+  }
+  updateHUD();
+  renderBagModal();
+}
+
+function gainExp(amount) {
+  const p = gameState.player;
+  const hasCharm = p.inventory.some(i => i.id === 'scholar_charm');
+  const finalAmount = hasCharm ? Math.floor(amount * 1.1) : amount;
+  p.exp += finalAmount;
+  while (p.exp >= p.maxExp) {
+    p.exp -= p.maxExp;
+    p.lv++;
+    p.skillPoints += 2;
+    p.maxExp = Math.floor(p.maxExp * 1.4);
+    p.maxHp += 20;
+    p.maxMp += 10;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+    AudioEngine.sfxLevelUp();
+    addFloatingText(p.x, p.y - 35, `🎉 升級 Lv.${p.lv} (+2技能點)`, '#ffd166');
+    showToast(`等級提升至 Lv.${p.lv}！獲得 2 點技能點數！`);
+  }
+  updateHUD();
+}
+
+// ==================== 輸入控制 ====================
+const input = { x: 0, y: 0 };
+const joyZone = document.getElementById('joystickZone');
+const joyStick = document.getElementById('joystickStick');
+let joyTouchId = null;
+
+joyZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  AudioEngine.init();
+  const touch = e.changedTouches[0];
+  joyTouchId = touch.identifier;
+  handleJoystickMove(touch.clientX, touch.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      handleJoystickMove(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+    }
+  }
+}, { passive: false });
+
+const resetJoystick = e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      joyTouchId = null; input.x = 0; input.y = 0;
+      joyStick.style.transform = `translate(0px, 0px)`;
+    }
+  }
+};
+joyZone.addEventListener('touchend', resetJoystick);
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+function handleJoystickMove(clientX, clientY) {
+  const rect = joyZone.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  let dx = clientX - centerX, dy = clientY - centerY;
+  const maxDist = 40, dist = Math.hypot(dx, dy);
+  if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+  joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  input.x = dist > 6 ? dx / maxDist : 0;
+  input.y = dist > 6 ? dy / maxDist : 0;
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === 'j' || e.key === ' ') playerAttack();
+  if (e.key === 'k') playerSkill();
+  if (e.key === 'l' || e.key === 'Shift') playerDodge();
+  if (e.key === 'e' || e.key === 'Enter') playerInteract();
+  if (e.key === 'q') useItem('potion_hp');
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+document.getElementById('btnAttack').addEventListener('touchstart', e => { e.preventDefault(); playerAttack(); });
+document.getElementById('btnAttack').addEventListener('mousedown', playerAttack);
+document.getElementById('btnSkill').addEventListener('touchstart', e => { e.preventDefault(); playerSkill(); });
+document.getElementById('btnSkill').addEventListener('mousedown', playerSkill);
+document.getElementById('btnDodge').addEventListener('touchstart', e => { e.preventDefault(); playerDodge(); });
+document.getElementById('btnDodge').addEventListener('mousedown', playerDodge);
+document.getElementById('btnInteract').addEventListener('touchstart', e => { e.preventDefault(); playerInteract(); });
+document.getElementById('btnInteract').addEventListener('mousedown', playerInteract);
+document.getElementById('btnPotion').addEventListener('touchstart', e => { e.preventDefault(); useItem('potion_hp'); });
+document.getElementById('btnPotion').addEventListener('mousedown', () => useItem('potion_hp'));
+
+// ==================== 戰鬥與技能 ====================
+function playerAttack() {
+  if (!gameState.started || gameState.paused) return;
+  const p = gameState.player;
+  if (p.attackCd > 0) return;
+  p.attackCd = 0.3;
+  AudioEngine.sfxAttack();
+  const atk = getPlayerAtk();
+
+  if (p.job === 'warrior') {
+    const slashX = p.x + p.facingX * 32, slashY = p.y + p.facingY * 32;
+    gameState.effects.push({ type: 'slash', x: slashX, y: slashY, angle: Math.atan2(p.facingY, p.facingX), timer: 0.18, radius: 44 });
+    dealAreaDamage(slashX, slashY, 48, atk);
+  } else if (p.job === 'mage') {
+    gameState.projectiles.push({ owner: 'player', x: p.x, y: p.y, vx: p.facingX * 420, vy: p.facingY * 420, radius: 8, dmg: atk, color: '#58a6ff', life: 1.1 });
+  } else if (p.job === 'archer') {
+    gameState.projectiles.push({ owner: 'player', x: p.x, y: p.y, vx: p.facingX * 520, vy: p.facingY * 520, radius: 6, dmg: atk, color: '#ffd166', life: 1.0 });
+  }
+}
+
+function playerSkill() {
+  if (!gameState.started || gameState.paused) return;
+  const p = gameState.player;
+  if (p.skillCd > 0) { showToast('技能冷卻中...'); return; }
+  const mpCost = 15;
+  if (p.mp < mpCost) { showToast('魔力不足！'); return; }
+  p.mp -= mpCost;
+  p.skillCd = 1.6;
+  AudioEngine.sfxSkill();
+  const atk = getPlayerAtk() + p.skills.arcane * 8;
+  updateHUD();
+
+  if (p.job === 'warrior') {
+    gameState.effects.push({ type: 'ring', x: p.x, y: p.y, radius: 88, color: '#ffd166', timer: 0.25 });
+    dealAreaDamage(p.x, p.y, 88, Math.floor(atk * 1.6), true);
+    addFloatingText(p.x, p.y - 25, '旋風斬！', '#ffd166');
+  } else if (p.job === 'mage') {
+    const tx = p.x + p.facingX * 110, ty = p.y + p.facingY * 110;
+    gameState.effects.push({ type: 'ring', x: tx, y: ty, radius: 78, color: '#f85149', timer: 0.3 });
+    dealAreaDamage(tx, ty, 78, Math.floor(atk * 1.9), true);
+    addFloatingText(p.x, p.y - 25, '烈焰爆裂！', '#f85149');
+  } else if (p.job === 'archer') {
+    const baseAngle = Math.atan2(p.facingY, p.facingX);
+    [-0.22, 0, 0.22].forEach(offset => {
+      const ang = baseAngle + offset;
+      gameState.projectiles.push({ owner: 'player', x: p.x, y: p.y, vx: Math.cos(ang) * 540, vy: Math.sin(ang) * 540, radius: 7, dmg: Math.floor(atk * 1.15), color: '#7ee787', life: 1.1 });
+    });
+    addFloatingText(p.x, p.y - 25, '精靈三連矢！', '#7ee787');
+  }
+}
+
+function playerDodge() {
+  if (!gameState.started || gameState.paused) return;
+  const p = gameState.player;
+  if (p.sp < 25 || p.dodgeTimer > 0) return;
+  p.sp -= 25;
+  p.dodgeTimer = 0.22;
+  p.invulnTimer = 0.35;
+  AudioEngine.sfxDodge();
+  gameState.effects.push({ type: 'ring', x: p.x, y: p.y, radius: 24, color: '#ffffff', timer: 0.2 });
+  updateHUD();
+}
+
+function dealAreaDamage(x, y, radius, rawDmg, knockback = false) {
+  for (let i = gameState.enemies.length - 1; i >= 0; i--) {
+    const en = gameState.enemies[i];
+    if (Math.hypot(en.x - x, en.y - y) <= radius + en.radius) damageEnemy(en, i, rawDmg, knockback);
+  }
+}
+
+function damageEnemy(en, index, rawDmg, knockback = false) {
+  const p = gameState.player;
+  const isCrit = Math.random() < p.crit;
+  let dmg = Math.max(1, rawDmg - en.def);
+  if (isCrit) dmg = Math.floor(dmg * 1.5);
+  en.hp -= dmg;
+  en.hitFlash = 0.15;
+  AudioEngine.sfxHit();
+  addFloatingText(en.x, en.y - 20, isCrit ? `💥${dmg}!` : `-${dmg}`, isCrit ? '#ffd166' : '#ffffff');
+
+  if (knockback && en.type !== 'boss_golem') {
+    const ang = Math.atan2(en.y - p.y, en.x - p.x);
+    en.x += Math.cos(ang) * 28;
+    en.y += Math.sin(ang) * 28;
+  }
+
+  if (en.hp <= 0) {
+    const deadPos = { x: en.x, y: en.y };
+    const isBoss = en.type === 'boss_golem';
+    gameState.enemies.splice(index, 1);
+    p.gold += en.gold;
+    gainExp(en.exp);
+    addFloatingText(deadPos.x, deadPos.y, `+${en.gold}G`, '#ffd166');
+    if (isBoss) {
+      triggerBossDefeatedSequence();
+    }
+  }
+}
+
+// ==================== 互動、對話與謎題 ====================
+function playerInteract() {
+  if (!gameState.started || gameState.paused) return;
+  const p = gameState.player;
+  const map = MAPS[gameState.currentMapId];
+
+  if (map.npcs) {
+    for (const npc of map.npcs) {
+      if (npc.hidden) continue;
+      if (Math.hypot(p.x - npc.x, p.y - npc.y) < 55) {
+        if (npc.type === 'quest') handleElderDialogue();
+        else if (npc.type === 'shop') handleLilyDialogue(false);
+        else if (npc.type === 'emerald_lily') handleLilyDialogue(true);
+        else if (npc.type === 'heru') handleHeruDialogue();
+        else if (npc.type === 'sign') handleTabletDialogue();
+        return;
+      }
+    }
+  }
+
+  if (map.puzzles) {
+    for (const pz of map.puzzles) {
+      if (Math.hypot(p.x - pz.x, p.y - pz.y) < 42 && !gameState.lore[pz.pageKey]) {
+        triggerForestPage(pz);
+        return;
+      }
+      if (Math.hypot(p.x - pz.x, p.y - pz.y) < 52) {
+        activateAltar(pz);
+        return;
+      }
+    }
+  }
+
+  if (map.icePillars) {
+    for (const pil of map.icePillars) {
+      if (Math.hypot(p.x - pil.x, p.y - pil.y) < 52) { activateIcePillar(pil); return; }
+    }
+  }
+
+  if (map.desertSwitches) {
+    for (const sw of map.desertSwitches) {
+      if (Math.hypot(p.x - sw.x, p.y - sw.y) < 52) { activateDesertSwitch(sw); return; }
+    }
+  }
+
+  if (map.chest && Math.hypot(p.x - map.chest.x, p.y - map.chest.y) < 52) {
+    if (!gameState.puzzle.solved) {
+      showToast('🔒 寶箱被古代符文封印了！（請先查看村莊石碑）');
+    } else if (!gameState.puzzle.chestOpened) {
+      gameState.puzzle.chestOpened = true;
+      gameState.lore.chestOpened = true;
+      const rewardWeapon = p.job === 'warrior' ? 'sword_iron' : (p.job === 'mage' ? 'staff_rune' : 'bow_elf');
+      addItem(rewardWeapon, 1);
+      addItem('shield_knight', 1);
+      p.gold += 100;
+      AudioEngine.sfxLevelUp();
+      updateHUD();
+      runStoryNode({
+        speaker: '【旁白】',
+        text: `「寶箱上的封印化為光點消散。」\n「你取得${ITEMS_DB[rewardWeapon].name}、騎士圓盾與 100 金幣。」`
+      });
+    } else {
+      showToast('寶箱已經空了。');
+    }
+    return;
+  }
+
+  showToast('附近沒有可互動的對象');
+}
+
+function triggerForestPage(pz) {
+  let narration = '';
+  let quote = '';
+  if (pz.element === 'fire') {
+    narration = '「你從焦黑的樹根下抽出一張半毀的殘頁。」';
+    quote = '……核心被奪那日，火燒了三天。我們守不住。';
+  } else if (pz.element === 'wind') {
+    narration = '「殘頁卡在石縫裡，字跡被風磨得模糊。」';
+    quote = '巨魔像跪在灰燼裡，一聲不吭。牠的眼，從此紅了。';
+  } else {
+    narration = '「殘頁漂在水面，竟沒有濕。」';
+    quote = '若有人能依序喚醒三壇，或許……還能挽回什麼。';
+  }
+
+  runStoryNode({
+    speaker: '【旁白】',
+    text: narration,
+    nextNode: {
+      speaker: '殘頁字跡',
+      text: `「${quote}」`,
+      choices: [
+        {
+          label: '收進背包。',
+          action: () => {
+            gameState.lore[pz.pageKey] = true;
+            gameState.lilyNotesFound++;
+          }
+        },
+        {
+          label: '繼續查看祭壇。',
+          action: () => {
+            gameState.lore[pz.pageKey] = true;
+            gameState.lilyNotesFound++;
+          },
+          onComplete: () => activateAltar(pz)
+        }
+      ]
+    }
+  });
+}
+
+function activateAltar(pz) {
+  if (gameState.puzzle.solved) { showToast('✨ 古代封印已經解除！'); return; }
+  const targetOrder = ['fire', 'wind', 'water'];
+  const seq = gameState.puzzle.sequence;
+  if (pz.element === targetOrder[seq.length]) {
+    seq.push(pz.element);
+    AudioEngine.sfxPuzzle();
+    gameState.effects.push({ type: 'ring', x: pz.x, y: pz.y, radius: 45, color: pz.color, timer: 0.4 });
+    if (seq.length === 3) {
+      gameState.puzzle.solved = true;
+      AudioEngine.sfxLevelUp();
+      runStoryNode({
+        speaker: '【旁白】',
+        text: '「三座祭壇同時亮起，霧氣短暫散開。石碑的方向傳來一聲輕響。」',
+        nextNode: {
+          speaker: '石碑之靈',
+          text: '你聽見了。順序不是儀式，是記憶的次序——烈火、疾風、流水，那是大陸崩解的那一天。',
+          choices: [
+            {
+              label: '你是誰？',
+              reply: { speaker: '石碑之靈', text: '一段沒能被抹去的記憶。孩子，去洞穴吧。岩在等你。' }
+            },
+            {
+              label: '巨魔像叫岩？',
+              flag: 'lore.knowGolemName',
+              reply: { speaker: '石碑之靈', text: '那是牠的名字。很久沒有人喊過了。' }
+            }
+          ]
+        }
+      });
+    } else {
+      showToast(`✨ ${pz.name} 已啟動！(${seq.length}/3)`);
+    }
+  } else {
+    gameState.puzzle.sequence = [];
+    AudioEngine.sfxHit();
+    showToast('❌ 順序錯誤，祭壇光芒熄滅！（提示：烈火 ➔ 疾風 ➔ 流水）');
+  }
+}
+
+function activateIcePillar(pil) {
+  if (gameState.snowPuzzle.solved) { showToast('❄️ 雪原冰晶共鳴已完成！'); return; }
+  const order = ['blue', 'white', 'purple'];
+  const seq = gameState.snowPuzzle.sequence;
+  if (pil.code === order[seq.length]) {
+    seq.push(pil.code);
+    AudioEngine.sfxPuzzle();
+    gameState.effects.push({ type: 'ring', x: pil.x, y: pil.y, radius: 45, color: pil.color, timer: 0.4 });
+    if (seq.length === 3) {
+      gameState.snowPuzzle.solved = true;
+      addItem('frost_crystal', 1);
+      gameState.player.gold += 150;
+      AudioEngine.sfxLevelUp();
+      updateHUD();
+      runStoryNode({
+        speaker: '【旁白】',
+        text: '「三根冰柱同時震動，冰層裂開，露出一段被封存的記憶。」',
+        nextNode: {
+          speaker: '冰封記憶',
+          text: '「裂變後，有位守護者自願冰封自己，替大陸保存最後一份完整的記憶。牠說：『等有人願意歸還核心，再叫醒我。』」',
+          choices: [
+            {
+              label: '那位守護者還在嗎？',
+              reply: { speaker: '【旁白】', text: '「冰柱沒有回答。只有風聲。」' },
+              nextNode: buildSnowRewardAndSpiritNode()
+            },
+            {
+              label: '（靜靜看完）',
+              nextNode: buildSnowRewardAndSpiritNode()
+            }
+          ]
+        }
+      });
+    } else {
+      showToast(`❄️ ${pil.name} 共鳴！(${seq.length}/3)`);
+    }
+  } else {
+    gameState.snowPuzzle.sequence = [];
+    AudioEngine.sfxHit();
+    showToast('❌ 冰晶順序錯誤！（提示：藍冰柱 ➔ 白霜柱 ➔ 紫晶柱）');
+  }
+}
+
+function buildSnowRewardAndSpiritNode() {
+  const spiritNode = gameState.puzzle.solved ? {
+    speaker: '石碑之靈',
+    text: '四枚核心，四位守護者。你已歸還兩枚。剩下的，一位在沙裡沉睡，一位……從未離開你身邊。',
+    choices: [
+      {
+        label: '從未離開我身邊？',
+        flag: 'lore.fourthHint',
+        reply: { speaker: '石碑之靈', text: '我只能說到這。有些答案，得由當事人親口說。' }
+      },
+      {
+        label: '沙裡沉睡的是誰？',
+        flag: 'lore.heruHint',
+        reply: { speaker: '石碑之靈', text: '一位自願留守的侍從。你去沙漠，會見到他。' }
+      }
+    ]
+  } : null;
+
+  return {
+    speaker: '【旁白】',
+    text: '「你取得冰霜之晶與 150 金幣。」',
+    nextNode: spiritNode
+  };
+}
+
+function activateDesertSwitch(sw) {
+  if (gameState.desertPuzzle.solved) { showToast('🏜️ 沙漠符文機關已解鎖！'); return; }
+  const order = ['sun', 'sand', 'jar'];
+  const seq = gameState.desertPuzzle.sequence;
+  if (sw.code === order[seq.length]) {
+    seq.push(sw.code);
+    AudioEngine.sfxPuzzle();
+    gameState.effects.push({ type: 'ring', x: sw.x, y: sw.y, radius: 45, color: sw.color, timer: 0.4 });
+    if (seq.length === 3) {
+      gameState.desertPuzzle.solved = true;
+      addItem('desert_crest', 1);
+      gameState.player.gold += 180;
+      AudioEngine.sfxLevelUp();
+      updateHUD();
+      runStoryNode({
+        speaker: '【旁白】',
+        text: '「三座石台共鳴，沙丘中央緩緩升起一座石棺，棺上放著烈焰聖徽。」\n「你取得烈焰聖徽與 180 金幣。」',
+        nextNode: {
+          speaker: '沙漠祭司・赫魯',
+          text: '千年來第一個。核心給你——但聽我一句：集齊四枚後，別急著啟動。先問問村長，他欠大陸一個交代。',
+          choices: [
+            {
+              label: '你知道村長的事？',
+              flag: 'lore.heruKnowsElder',
+              reply: { speaker: '沙漠祭司・赫魯', text: '我知道的比你以為的多。但我不是當事人，輪不到我說。' }
+            },
+            {
+              label: '你為什麼守在這裡？',
+              flag: 'lore.heruPromise',
+              reply: { speaker: '沙漠祭司・赫魯', text: '我不是在守機關，我是在守一個承諾。有人總得記得。' }
+            }
+          ]
+        }
+      });
+    } else {
+      showToast(`☀️ ${sw.name} 啟動！(${seq.length}/3)`);
+    }
+  } else {
+    gameState.desertPuzzle.sequence = [];
+    AudioEngine.sfxHit();
+    runStoryNode({
+      speaker: '沙漠祭司・赫魯',
+      text: '錯了。沙暴沒吞你，算你命大。再想想。',
+      nextNode: { speaker: '【旁白】', text: '「符文光芒熄滅，重新排列。」' }
+    });
+  }
+}
+
+function checkPushBoxPuzzle() {
+  if (gameState.currentMapId !== 'emerald_forest' || gameState.emeraldRewarded) return;
+  const map = MAPS.emerald_forest;
+  const allMatched = map.targets.every(t => {
+    const tx = t.col * TILE_SIZE + 24, ty = t.row * TILE_SIZE + 24;
+    return gameState.boxes.some(b => Math.hypot(b.x - tx, b.y - ty) < 26);
+  });
+  if (allMatched) {
+    gameState.emeraldRewarded = true;
+    addItem('emerald_gem', 1);
+    gameState.player.gold += 120;
+    AudioEngine.sfxLevelUp();
+    updateHUD();
+
+    const lilyNpc = MAPS.emerald_forest.npcs.find(n => n.id === 'lily_emerald');
+    if (lilyNpc && gameState.lore.talkedLily >= 2) lilyNpc.hidden = false;
+
+    runStoryNode({
+      speaker: '【旁白】',
+      text: '「兩只石箱歸位，地面浮現一道光紋，緩緩打開一個暗格。」\n「你取得翡翠聖石、120 金幣，以及一本泛黃的手記。」',
+      nextNode: {
+        speaker: '【旁白】',
+        text: '「手記封面寫著：《核心觀測紀錄・第七冊》。」',
+        nextNode: {
+          speaker: '學者手記',
+          text: '我們以為拆解核心能駕馭自然。錯了。核心不是能源，是記憶。每一枚都封存著一位守護者的一生。拆一枚，就抹去一段歷史。\n\n若後人讀到此頁——請把核心還回去。拜託了。',
+          choices: [
+            {
+              label: '原來如此。',
+              flag: 'lore.readJournal',
+              onComplete: checkEmeraldLilySpawn
+            },
+            {
+              label: '這字跡……',
+              flag: 'lore.readJournal',
+              reply: {
+                speaker: '【旁白】',
+                text: '「你覺得字跡有點眼熟，卻想不起在哪見過。」',
+                flag: 'lore.journalFamiliar'
+              },
+              onComplete: checkEmeraldLilySpawn
+            }
+          ]
+        }
+      }
+    });
+  }
+}
+
+function checkEmeraldLilySpawn() {
+  if (gameState.lore.readJournal && gameState.lore.talkedLily >= 2) {
+    const lilyNpc = MAPS.emerald_forest.npcs.find(n => n.id === 'lily_emerald');
+    if (lilyNpc) lilyNpc.hidden = false;
+    runStoryNode({
+      speaker: '【旁白】',
+      text: '「遠處傳來熟悉的腳步聲——行商莉莉走了過來。」',
+      onComplete: () => handleLilyDialogue(true)
+    });
+  }
+}
+
+function buyItem(itemId, price) {
+  if (gameState.player.gold < price) { showToast('金幣不足！'); return; }
+  gameState.player.gold -= price;
+  addItem(itemId, 1);
+  AudioEngine.sfxPuzzle();
+  document.getElementById('dlgText').innerText = `已購買 ${ITEMS_DB[itemId].name}！（剩餘金幣：${gameState.player.gold} G）`;
+  updateHUD();
+}
+
+// ==================== 推木箱防黏碰撞輔助 ====================
+function canBoxMoveTo(map, boxIndex, targetX, targetY, radius) {
+  if (checkMapCollision(map, targetX, targetY, radius)) return false;
+  for (let i = 0; i < gameState.boxes.length; i++) {
+    if (i === boxIndex) continue;
+    const other = gameState.boxes[i];
+    if (Math.hypot(targetX - other.x, targetY - other.y) < radius + other.radius + 3) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function separateOverlappingBoxes(map) {
+  const boxes = gameState.boxes;
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius + 3;
+      if (dist > 0 && dist < minDist) {
+        const push = (minDist - dist) * 0.5;
+        const nx = dx / dist, ny = dy / dist;
+        if (!checkMapCollision(map, a.x - nx * push, a.y - ny * push, a.radius)) {
+          a.x -= nx * push; a.y -= ny * push;
+        }
+        if (!checkMapCollision(map, b.x + nx * push, b.y + ny * push, b.radius)) {
+          b.x += nx * push; b.y += ny * push;
+        }
+      }
+    }
+  }
+}
+
+// ==================== 遊戲迴圈 ====================
+let lastTime = performance.now();
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  if (gameState.started) {
+    const dlgVisible = document.getElementById('dialogueBox').style.display === 'block';
+    const endingVisible = document.getElementById('endingScreen').style.display === 'flex';
+    const modalVisible = Array.from(document.querySelectorAll('.modal')).some(m => m.style.display === 'flex');
+    if (!dlgVisible && !endingVisible && !modalVisible && !bossIntroLock && gameState.paused) {
+      gameState.paused = false;
+    }
+    if (!gameState.paused) {
+      update(dt);
+    }
+  }
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+  const p = gameState.player;
+  const map = MAPS[gameState.currentMapId];
+  if (portalPromptCooldown > 0) portalPromptCooldown -= dt;
+
+  if (p.attackCd > 0) p.attackCd -= dt;
+  if (p.skillCd > 0) p.skillCd -= dt;
+  if (p.dodgeTimer > 0) p.dodgeTimer -= dt;
+  if (p.invulnTimer > 0) p.invulnTimer -= dt;
+  p.sp = Math.min(p.maxSp, p.sp + 22 * dt);
+  p.mp = Math.min(p.maxMp, p.mp + (2.5 + p.skills.arcane * 0.8) * dt);
+
+  let mx = input.x, my = input.y;
+  if (keys['w'] || keys['arrowup']) my -= 1;
+  if (keys['s'] || keys['arrowdown']) my += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+
+  const len = Math.hypot(mx, my);
+  if (len > 0) { mx /= len; my /= len; p.facingX = mx; p.facingY = my; }
+
+  const moveSpeed = p.dodgeTimer > 0 ? getPlayerSpeed() * 2.35 : getPlayerSpeed();
+  let nextX = p.x + mx * moveSpeed * dt;
+  let nextY = p.y + my * moveSpeed * dt;
+
+  if (gameState.currentMapId === 'emerald_forest') {
+    gameState.boxes.forEach((box, idx) => {
+      if (Math.hypot(nextX - box.x, p.y - box.y) < p.radius + box.radius) {
+        const pushX = box.x + mx * moveSpeed * dt * 0.85;
+        if (canBoxMoveTo(map, idx, pushX, box.y, box.radius)) {
+          box.x = pushX;
+        } else {
+          nextX = p.x;
+        }
+      }
+      if (Math.hypot(p.x - box.x, nextY - box.y) < p.radius + box.radius) {
+        const pushY = box.y + my * moveSpeed * dt * 0.85;
+        if (canBoxMoveTo(map, idx, box.x, pushY, box.radius)) {
+          box.y = pushY;
+        } else {
+          nextY = p.y;
+        }
+      }
+    });
+    separateOverlappingBoxes(map);
+    checkPushBoxPuzzle();
+  }
+
+  if (!checkMapCollision(map, nextX, p.y, p.radius)) p.x = nextX;
+  if (!checkMapCollision(map, p.x, nextY, p.radius)) p.y = nextY;
+
+  const pTileX = Math.floor(p.x / TILE_SIZE), pTileY = Math.floor(p.y / TILE_SIZE);
+  for (const pt of map.portals) {
+    if (pt.x === pTileX && pt.y === pTileY) {
+      if (pt.toCave && portalPromptCooldown <= 0) {
+        portalPromptCooldown = 1.5;
+        const backPos = findSafeSpawnPoint(map, pt.x - 1, pt.y);
+        p.x = backPos.x; p.y = backPos.y;
+        runStoryNode({
+          speaker: '【旁白】',
+          text: '「洞穴入口湧出溫熱的風，帶著石頭燒焦的氣味。」',
+          choices: [
+            { label: '進去。', action: () => enterMap(pt.targetMap, pt.targetX, pt.targetY) },
+            { label: '先去別處。' }
+          ]
+        });
+        return;
+      }
+      if (pt.fromCave && gameState.quest.bossDefeated && portalPromptCooldown <= 0) {
+        portalPromptCooldown = 1.5;
+        const backPos = findSafeSpawnPoint(map, pt.x + 1, pt.y);
+        p.x = backPos.x; p.y = backPos.y;
+        runStoryNode({
+          speaker: '【旁白】',
+          text: '「岩的碎石靜靜躺在原地，像一座小小的墓碑。」',
+          choices: [
+            { label: '回村莊報告。', action: () => enterMap(pt.targetMap, pt.targetX, pt.targetY) },
+            { label: '再待一會。' }
+          ]
+        });
+        return;
+      }
+      if (pt.toSnow && portalPromptCooldown <= 0) {
+        portalPromptCooldown = 1.5;
+        const backPos = findSafeSpawnPoint(map, pt.x - 1, pt.y);
+        p.x = backPos.x; p.y = backPos.y;
+        runStoryNode({
+          speaker: '【旁白】',
+          text: '「森林盡頭的空氣忽然變冷，前方是一片白茫茫的雪原。」',
+          choices: [
+            { label: '繼續前進。', action: () => enterMap(pt.targetMap, pt.targetX, pt.targetY) },
+            { label: '先回去準備。' }
+          ]
+        });
+        return;
+      }
+      if (pt.toDesert && portalPromptCooldown <= 0) {
+        portalPromptCooldown = 1.5;
+        const backPos = findSafeSpawnPoint(map, pt.x - 1, pt.y);
+        p.x = backPos.x; p.y = backPos.y;
+        runStoryNode({
+          speaker: '【旁白】',
+          text: '「雪原盡頭，熱浪撲面而來。雪與沙，只隔了一道看不見的線。」',
+          choices: [
+            { label: '踏入沙漠。', action: () => enterMap(pt.targetMap, pt.targetX, pt.targetY) },
+            { label: '再等等。' }
+          ]
+        });
+        return;
+      }
+
+      enterMap(pt.targetMap, pt.targetX, pt.targetY);
+      return;
+    }
+  }
+
+  for (let i = 0; i < gameState.enemies.length; i++) {
+    const en = gameState.enemies[i];
+    if (!en || en.hp <= 0) continue;
+    if (en.hitFlash > 0) en.hitFlash -= dt;
+    const dx = p.x - en.x, dy = p.y - en.y, dist = Math.hypot(dx, dy) || 0.0001;
+
+    if (en.type === 'boss_golem' && dist < 300 && !gameState.bossIntroPlayed && !bossIntroLock) {
+      triggerBossIntroDialogue(en);
+      return;
+    }
+
+    if (en.type === 'slime' || en.type === 'wolf' || en.type === 'frost_wolf' || en.type === 'scorpion' || en.type === 'spider') {
+      if (dist < 290 && dist > en.radius + p.radius - 2) {
+        const vx = (dx / dist) * en.speed, vy = (dy / dist) * en.speed;
+        if (!checkMapCollision(map, en.x + vx * dt, en.y, en.radius)) en.x += vx * dt;
+        if (!checkMapCollision(map, en.x, en.y + vy * dt, en.radius)) en.y += vy * dt;
+      }
+      if (dist <= en.radius + p.radius + 4) damagePlayer(en.atk);
+    } else if (en.type === 'goblin_archer') {
+      if (dist < 340) {
+        if (dist < 140) {
+          const vx = -(dx / dist) * en.speed, vy = -(dy / dist) * en.speed;
+          if (!checkMapCollision(map, en.x + vx * dt, en.y, en.radius)) en.x += vx * dt;
+          if (!checkMapCollision(map, en.x, en.y + vy * dt, en.radius)) en.y += vy * dt;
+        }
+        en.aiTimer -= dt;
+        if (en.aiTimer <= 0) {
+          en.aiTimer = 2.1;
+          gameState.projectiles.push({ owner: 'enemy', x: en.x, y: en.y, vx: (dx / dist) * 280, vy: (dy / dist) * 280, radius: 6, dmg: en.atk, color: '#f85149', life: 1.8 });
+        }
+      }
+    } else if (en.type === 'boss_golem') {
+      en.aiTimer -= dt;
+      if (en.state === 'chase') {
+        if (dist > 30) {
+          const vx = (dx / dist) * en.speed, vy = (dy / dist) * en.speed;
+          if (!checkMapCollision(map, en.x + vx * dt, en.y, en.radius)) en.x += vx * dt;
+          if (!checkMapCollision(map, en.x, en.y + vy * dt, en.radius)) en.y += vy * dt;
+        }
+        if (dist <= en.radius + p.radius + 4) damagePlayer(en.atk);
+        if (en.aiTimer <= 0) {
+          if (Math.random() < 0.5) {
+            en.state = 'dash'; en.aiTimer = 0.65;
+            en.dashVx = (dx / dist) * 340; en.dashVy = (dy / dist) * 340;
+            addFloatingText(en.x, en.y - 40, '⚠️ 巨石衝鋒！', '#f85149');
+          } else {
+            en.aiTimer = 2.4;
+            addFloatingText(en.x, en.y - 40, '⚠️ 大地崩裂！', '#ffd166');
+            for (let a = 0; a < 8; a++) {
+              const ang = (Math.PI * 2 / 8) * a;
+              gameState.projectiles.push({ owner: 'enemy', x: en.x, y: en.y, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, radius: 9, dmg: en.atk, color: '#d29922', life: 2.0 });
+            }
+          }
+        }
+      } else if (en.state === 'dash') {
+        if (!checkMapCollision(map, en.x + en.dashVx * dt, en.y, en.radius)) en.x += en.dashVx * dt;
+        if (!checkMapCollision(map, en.x, en.y + en.dashVy * dt, en.radius)) en.y += en.dashVy * dt;
+        if (dist <= en.radius + p.radius + 6) damagePlayer(Math.floor(en.atk * 1.3));
+        if (en.aiTimer <= 0) { en.state = 'chase'; en.aiTimer = 2.2; }
+      }
+    }
+  }
+
+  for (let i = gameState.projectiles.length - 1; i >= 0; i--) {
+    const proj = gameState.projectiles[i];
+    proj.x += proj.vx * dt; proj.y += proj.vy * dt; proj.life -= dt;
+    if (proj.life <= 0 || checkMapCollision(map, proj.x, proj.y, 4)) { gameState.projectiles.splice(i, 1); continue; }
+    if (proj.owner === 'player') {
+      for (let j = gameState.enemies.length - 1; j >= 0; j--) {
+        const en = gameState.enemies[j];
+        if (Math.hypot(proj.x - en.x, proj.y - en.y) <= proj.radius + en.radius) {
+          damageEnemy(en, j, proj.dmg);
+          gameState.projectiles.splice(i, 1);
+          break;
+        }
+      }
+    } else if (Math.hypot(proj.x - p.x, proj.y - p.y) <= proj.radius + p.radius) {
+      damagePlayer(proj.dmg);
+      gameState.projectiles.splice(i, 1);
+    }
+  }
+
+  for (let i = gameState.effects.length - 1; i >= 0; i--) {
+    gameState.effects[i].timer -= dt;
+    if (gameState.effects[i].timer <= 0) gameState.effects.splice(i, 1);
+  }
+  for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+    const ft = gameState.floatingTexts[i];
+    ft.y -= 35 * dt; ft.timer -= dt;
+    if (ft.timer <= 0) gameState.floatingTexts.splice(i, 1);
+  }
+  updateHUD();
+}
+
+function damagePlayer(rawDmg) {
+  const p = gameState.player;
+  if (p.invulnTimer > 0) return;
+  const dmg = Math.max(1, rawDmg - getPlayerDef());
+  p.hp = Math.max(0, p.hp - dmg);
+  p.invulnTimer = 0.75;
+  AudioEngine.sfxHit();
+  addFloatingText(p.x, p.y - 25, `-${dmg}`, '#f85149');
+  if (p.hp <= 0) {
+    gameState.deathCount = (gameState.deathCount || 0) + 1;
+    showToast('💀 你力盡倒下了，被村民救回了起始村莊...');
+    p.hp = p.maxHp; p.mp = p.maxMp;
+    enterMap('village', 11, 8);
+  }
+}
+
+function checkMapCollision(map, x, y, radius) {
+  const r = radius * 0.55;
+  const points = [
+    [x - r, y - r], [x + r, y - r],
+    [x - r, y + r], [x + r, y + r]
+  ];
+  for (const [px, py] of points) {
+    const col = Math.floor(px / TILE_SIZE), row = Math.floor(py / TILE_SIZE);
+    if (row < 0 || row >= map.rows || col < 0 || col >= map.cols) return true;
+    const tile = map.grid[row][col];
+    if (tile === 1 || tile === 2) return true;
+  }
+  return false;
+}
+
+// ==================== 畫面渲染 ====================
+function render() {
+  CANVAS.width = window.innerWidth;
+  CANVAS.height = window.innerHeight;
+  CTX.clearRect(0, 0, CANVAS.width, CANVAS.height);
+  if (!gameState.started) return;
+
+  const map = MAPS[gameState.currentMapId];
+  const p = gameState.player;
+  const mapPixelW = map.cols * TILE_SIZE, mapPixelH = map.rows * TILE_SIZE;
+  let camX = Math.max(0, Math.min(mapPixelW - CANVAS.width, p.x - CANVAS.width / 2));
+  let camY = Math.max(0, Math.min(mapPixelH - CANVAS.height, p.y - CANVAS.height / 2));
+  if (mapPixelW < CANVAS.width) camX = -(CANVAS.width - mapPixelW) / 2;
+  if (mapPixelH < CANVAS.height) camY = -(CANVAS.height - mapPixelH) / 2;
+
+  CTX.save();
+  CTX.translate(-camX, -camY);
+
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      const tile = map.grid[r][c], tx = c * TILE_SIZE, ty = r * TILE_SIZE;
+      if (tile === 0 || tile === 6) {
+        CTX.fillStyle = map.bg;
+        CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+        if (tile === 6) {
+          CTX.strokeStyle = '#7ee787'; CTX.lineWidth = 2;
+          CTX.strokeRect(tx + 8, ty + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+        }
+      } else if (tile === 1) {
+        CTX.fillStyle = map.wallColor; CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+        CTX.strokeStyle = 'rgba(0,0,0,0.35)'; CTX.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
+      } else if (tile === 2) {
+        CTX.fillStyle = '#1f6feb'; CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+      } else if (tile === 3) {
+        CTX.fillStyle = '#6e7681'; CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+      } else if (tile === 4) {
+        CTX.fillStyle = '#a371f7'; CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+      } else if (tile === 5) {
+        CTX.fillStyle = '#8b5a2b'; CTX.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+      }
+    }
+  }
+
+  CTX.font = 'bold 12px sans-serif';
+  CTX.textAlign = 'center';
+  map.portals.forEach(pt => {
+    CTX.fillStyle = '#ffd166';
+    CTX.fillText(pt.label, pt.x * TILE_SIZE + 24, pt.y * TILE_SIZE - 6);
+  });
+
+  if (gameState.currentMapId === 'emerald_forest') {
+    gameState.boxes.forEach(box => {
+      CTX.fillStyle = '#d29922';
+      CTX.fillRect(box.x - box.radius, box.y - box.radius, box.radius * 2, box.radius * 2);
+      CTX.strokeStyle = '#ffd166'; CTX.lineWidth = 2;
+      CTX.strokeRect(box.x - box.radius, box.y - box.radius, box.radius * 2, box.radius * 2);
+      CTX.fillStyle = '#0d1117';
+      CTX.fillText('箱', box.x, box.y + 4);
+    });
+  }
+
+  if (map.puzzles) {
+    map.puzzles.forEach(pz => {
+      const isLit = gameState.puzzle.sequence.includes(pz.element) || gameState.puzzle.solved;
+      CTX.beginPath(); CTX.arc(pz.x, pz.y, 18, 0, Math.PI * 2);
+      CTX.fillStyle = isLit ? pz.color : '#30363d'; CTX.fill();
+      CTX.lineWidth = 3; CTX.strokeStyle = '#ffd166'; CTX.stroke();
+      CTX.fillStyle = '#fff';
+      const label = !gameState.lore[pz.pageKey] ? `${pz.name} (有殘頁)` : pz.name;
+      CTX.fillText(label, pz.x, pz.y - 24);
+    });
+  }
+
+  if (map.icePillars) {
+    map.icePillars.forEach(pil => {
+      const isLit = gameState.snowPuzzle.sequence.includes(pil.code) || gameState.snowPuzzle.solved;
+      CTX.beginPath(); CTX.arc(pil.x, pil.y, 18, 0, Math.PI * 2);
+      CTX.fillStyle = isLit ? pil.color : '#21262d'; CTX.fill();
+      CTX.lineWidth = 3; CTX.strokeStyle = '#79c0ff'; CTX.stroke();
+      CTX.fillStyle = '#fff'; CTX.fillText(pil.name, pil.x, pil.y - 24);
+    });
+  }
+
+  if (map.desertSwitches) {
+    map.desertSwitches.forEach(sw => {
+      const isLit = gameState.desertPuzzle.sequence.includes(sw.code) || gameState.desertPuzzle.solved;
+      CTX.beginPath(); CTX.arc(sw.x, sw.y, 18, 0, Math.PI * 2);
+      CTX.fillStyle = isLit ? sw.color : '#2b1e0e'; CTX.fill();
+      CTX.lineWidth = 3; CTX.strokeStyle = '#ffd166'; CTX.stroke();
+      CTX.fillStyle = '#fff'; CTX.fillText(sw.name, sw.x, sw.y - 24);
+    });
+  }
+
+  if (map.chest) {
+    const ch = map.chest;
+    CTX.fillStyle = gameState.puzzle.chestOpened ? '#484f58' : (gameState.puzzle.solved ? '#ffd166' : '#8b5a2b');
+    CTX.fillRect(ch.x - 16, ch.y - 14, 32, 28);
+    CTX.strokeStyle = gameState.puzzle.solved ? '#7ee787' : '#f85149'; CTX.lineWidth = 2;
+    CTX.strokeRect(ch.x - 16, ch.y - 14, 32, 28);
+    CTX.fillStyle = '#fff';
+    CTX.fillText(gameState.puzzle.solved ? '✨ 古代寶箱' : '🔒 封印寶箱', ch.x, ch.y - 20);
+  }
+
+  if (map.npcs) {
+    map.npcs.forEach(npc => {
+      if (npc.hidden) return;
+      CTX.beginPath(); CTX.arc(npc.x, npc.y, 16, 0, Math.PI * 2);
+      CTX.fillStyle = npc.color; CTX.fill();
+      CTX.lineWidth = 2; CTX.strokeStyle = '#fff'; CTX.stroke();
+      CTX.fillStyle = '#ffd166'; CTX.fillText(npc.name, npc.x, npc.y - 22);
+    });
+  }
+
+  gameState.enemies.forEach(en => {
+    CTX.beginPath(); CTX.arc(en.x, en.y, en.radius, 0, Math.PI * 2);
+    CTX.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.color; CTX.fill();
+    CTX.lineWidth = 2; CTX.strokeStyle = '#0d1117'; CTX.stroke();
+    const barW = en.radius * 2.2;
+    CTX.fillStyle = '#21262d'; CTX.fillRect(en.x - barW / 2, en.y - en.radius - 12, barW, 5);
+    CTX.fillStyle = '#f85149'; CTX.fillRect(en.x - barW / 2, en.y - en.radius - 12, barW * (en.hp / en.maxHp), 5);
+    if (en.type === 'boss_golem') { CTX.fillStyle = '#ffd166'; CTX.fillText(en.name, en.x, en.y - en.radius - 18); }
+  });
+
+  CTX.save();
+  if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0) CTX.globalAlpha = 0.45;
+  CTX.beginPath(); CTX.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+  CTX.fillStyle = p.job === 'warrior' ? '#58a6ff' : (p.job === 'mage' ? '#a371f7' : '#7ee787');
+  CTX.fill(); CTX.lineWidth = 2.5; CTX.strokeStyle = '#ffffff'; CTX.stroke();
+  CTX.beginPath(); CTX.arc(p.x + p.facingX * 11, p.y + p.facingY * 11, 4, 0, Math.PI * 2);
+  CTX.fillStyle = '#ffd166'; CTX.fill();
+  CTX.restore();
+
+  gameState.projectiles.forEach(proj => {
+    CTX.beginPath(); CTX.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+    CTX.fillStyle = proj.color; CTX.fill();
+  });
+
+  gameState.effects.forEach(ef => {
+    CTX.save(); CTX.globalAlpha = Math.max(0, ef.timer * 3);
+    if (ef.type === 'slash') {
+      CTX.beginPath(); CTX.arc(ef.x, ef.y, ef.radius, ef.angle - 1.1, ef.angle + 1.1);
+      CTX.lineWidth = 8; CTX.strokeStyle = '#ffd166'; CTX.stroke();
+    } else if (ef.type === 'ring') {
+      CTX.beginPath(); CTX.arc(ef.x, ef.y, ef.radius, 0, Math.PI * 2);
+      CTX.lineWidth = 5; CTX.strokeStyle = ef.color; CTX.stroke();
+    }
+    CTX.restore();
+  });
+
+  CTX.font = 'bold 14px sans-serif';
+  gameState.floatingTexts.forEach(ft => { CTX.fillStyle = ft.color; CTX.fillText(ft.text, ft.x, ft.y); });
+
+  CTX.restore();
+}
+
+// ==================== UI 與視窗 ====================
+function updateHUD() {
+  const p = gameState.player;
+  const ptBadge = p.skillPoints > 0 ? ` (+${p.skillPoints}點)` : '';
+  document.getElementById('hudName').innerText = `Lv.${p.lv} ${p.jobName}${ptBadge}`;
+  document.getElementById('hudGold').innerText = `💰 ${p.gold}`;
+  document.getElementById('hpBar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+  document.getElementById('mpBar').style.width = `${(p.mp / p.maxMp) * 100}%`;
+  document.getElementById('spBar').style.width = `${(p.sp / p.maxSp) * 100}%`;
+  document.getElementById('hpText').innerText = `HP ${Math.ceil(p.hp)}/${p.maxHp}`;
+  document.getElementById('mpText').innerText = `MP ${Math.ceil(p.mp)}/${p.maxMp}`;
+  const pot = p.inventory.find(i => i.id === 'potion_hp');
+  document.getElementById('potCount').innerText = `x${pot ? pot.count : 0}`;
+}
+
+function updateQuestText() {
+  const step = gameState.quest.step;
+  const el = document.getElementById('questTracker');
+  if (gameState.ending) el.innerText = '任務：四核心的故事已迎來結局（可與村長重溫）';
+  else if (step === 0) el.innerText = '任務：與起始村莊的村長對話';
+  else if (step === 1) el.innerText = '任務：前往幽暗洞穴，查明森林守護者的異變';
+  else if (step === 2) el.innerText = '任務：帶著「遠古核心」返回村莊向村長報告';
+  else if (step === 3) el.innerText = '任務：探索翡翠林、雪原與沙漠，集齊核心線索';
+  else el.innerText = '任務：返回村莊與村長對話，迎向四核心的抉擇';
+}
+
+function openModal(id) {
+  gameState.paused = true;
+  document.getElementById(id).style.display = 'flex';
+  if (id === 'bagModal') renderBagModal();
+  if (id === 'mapModal') renderMinimapModal();
+  if (id === 'saveModal') renderSaveSlotsUI();
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+  if (document.getElementById('dialogueBox').style.display !== 'block' && !bossIntroLock) {
+    gameState.paused = false;
+  }
+}
+
+function renderBagModal() {
+  const p = gameState.player;
+  document.getElementById('charStats').innerHTML = `
+    <div>職業：<b>${p.jobName}</b></div>
+    <div>等級：<b>Lv.${p.lv}</b></div>
+    <div>經驗：<b>${p.exp}/${p.maxExp}</b></div>
+    <div>攻擊力：<b>${getPlayerAtk()}</b></div>
+    <div>防禦力：<b>${getPlayerDef()}</b></div>
+    <div>死亡次數：<b>${gameState.deathCount}</b></div>
+  `;
+
+  const canSpend = p.skillPoints > 0;
+  document.getElementById('skillTreeBox').innerHTML = `
+    <div style="font-weight:bold; color:#ffd166; margin-bottom:4px;">⚡ 技能點數（可用：${p.skillPoints} 點）</div>
+    <div class="skill-row">
+      <span>狂暴之力（Lv.${p.skills.power}）— 攻擊力 +5</span>
+      <button ${canSpend ? '' : 'disabled'} onclick="upgradeSkill('power')">+1 升級</button>
+    </div>
+    <div class="skill-row">
+      <span>秘法共鳴（Lv.${p.skills.arcane}）— 最大魔力 +15、技能傷害 +8</span>
+      <button ${canSpend ? '' : 'disabled'} onclick="upgradeSkill('arcane')">+1 升級</button>
+    </div>
+    <div class="skill-row">
+      <span>疾風步法（Lv.${p.skills.agility}）— 移動速度 +14、防禦 +1.5</span>
+      <button ${canSpend ? '' : 'disabled'} onclick="upgradeSkill('agility')">+1 升級</button>
+    </div>
+  `;
+
+  const wName = p.equip.weapon ? ITEMS_DB[p.equip.weapon].name : '無';
+  const aName = p.equip.armor ? ITEMS_DB[p.equip.armor].name : '無';
+  document.getElementById('equipDisplay').innerHTML = `當前裝備 — 武器：<b>${wName}</b> ｜ 防具：<b>${aName}</b>`;
+
+  const list = document.getElementById('invList');
+  list.innerHTML = '';
+  if (p.inventory.length === 0) {
+    list.innerHTML = '<div style="color:#8b949e; font-size:0.82rem;">背包空空如也...</div>';
+    return;
+  }
+  p.inventory.forEach(slot => {
+    const item = ITEMS_DB[slot.id];
+    const div = document.createElement('div');
+    div.className = 'inv-item';
+    div.innerHTML = `
+      <div>
+        <div style="font-weight:bold; font-size:0.88rem;">${item.name} x${slot.count}</div>
+        <div style="font-size:0.74rem; color:#8b949e;">${item.desc}</div>
+      </div>
+      ${item.type !== 'quest' ? `<button onclick="useItem('${item.id}')">${item.type === 'consumable' ? '使用' : '裝備'}</button>` : '<span style="font-size:0.74rem; color:#ffd166;">任務物品</span>'}
+    `;
+    list.appendChild(div);
+  });
+}
+
+function renderMinimapModal() {
+  const mc = document.getElementById('minimapCanvas');
+  const mctx = mc.getContext('2d');
+  mctx.clearRect(0, 0, mc.width, mc.height);
+  const nodes = [
+    { id: 'village', name: '01-A 村莊', x: 65, y: 110, color: '#56d364' },
+    { id: 'forest', name: '01-B 森林', x: 175, y: 110, color: '#2ea043' },
+    { id: 'cave', name: '01-C 洞穴', x: 295, y: 60, color: '#f85149' },
+    { id: 'emerald_forest', name: '02 翡翠林', x: 295, y: 160, color: '#3fb950' },
+    { id: 'snowfield', name: '03 雪原', x: 405, y: 160, color: '#79c0ff' },
+    { id: 'desert', name: '04 沙漠', x: 505, y: 160, color: '#d29922' }
+  ];
+  mctx.strokeStyle = '#ffd166'; mctx.lineWidth = 2.5;
+  mctx.beginPath();
+  mctx.moveTo(65, 110); mctx.lineTo(175, 110);
+  mctx.lineTo(295, 60);
+  mctx.moveTo(175, 110); mctx.lineTo(295, 160);
+  mctx.lineTo(405, 160); mctx.lineTo(505, 160);
+  mctx.stroke();
+
+  nodes.forEach(n => {
+    const isHere = gameState.currentMapId === n.id;
+    mctx.beginPath(); mctx.arc(n.x, n.y, isHere ? 16 : 12, 0, Math.PI * 2);
+    mctx.fillStyle = n.color; mctx.fill();
+    if (isHere) { mctx.lineWidth = 3; mctx.strokeStyle = '#fff'; mctx.stroke(); }
+    mctx.fillStyle = '#f0f6fc'; mctx.font = 'bold 11px sans-serif'; mctx.textAlign = 'center';
+    mctx.fillText(n.name, n.x, n.y + 26);
+  });
+}
+
+function addFloatingText(x, y, text, color) {
+  gameState.floatingTexts.push({ x, y, text, color, timer: 0.9 });
+}
+
+let toastTimeout;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.style.opacity = 1;
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => { t.style.opacity = 0; }, 2600);
+}
+
+function applySaveData(data) {
+  bossIntroLock = false;
+  gameState.paused = false;
+  gameState.player = { ...gameState.player, ...data.player };
+  gameState.quest = { ...gameState.quest, ...(data.quest || {}) };
+  gameState.puzzle = { ...gameState.puzzle, ...(data.puzzle || {}) };
+  gameState.snowPuzzle = { ...gameState.snowPuzzle, ...(data.snowPuzzle || {}) };
+  gameState.desertPuzzle = { ...gameState.desertPuzzle, ...(data.desertPuzzle || {}) };
+  gameState.boxes = data.boxes || gameState.boxes;
+  gameState.emeraldRewarded = !!data.emeraldRewarded;
+  gameState.lilyNotesFound = data.lilyNotesFound || 0;
+  gameState.deathCount = data.deathCount || 0;
+  gameState.bossIntroPlayed = !!data.bossIntroPlayed;
+  gameState.ending = data.ending || null;
+  gameState.lore = { ...createDefaultLore(), ...(data.lore || {}) };
+  gameState.side = { ...createDefaultSide(), ...(data.side || {}) };
+
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('startTopBar').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  gameState.started = true;
+  enterMap(data.currentMapId, Math.floor(gameState.player.x / TILE_SIZE), Math.floor(gameState.player.y / TILE_SIZE));
+  updateQuestText();
+  updateHUD();
+}
+
+requestAnimationFrame(gameLoop);
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
