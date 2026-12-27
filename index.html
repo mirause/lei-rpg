@@ -663,10 +663,10 @@ body{background-image:linear-gradient(rgba(5,10,8,.72),rgba(5,10,8,.82)),url(bac
   </div>
 </div>
 
-<div id="toast">獲得物品！</div>
+<div id="toast">獲得物品！</div><img id="battlePortrait" style="position:fixed;right:12px;top:70px;width:110px;height:132px;object-fit:cover;border-radius:12px;border:2px solid #f85149;display:none;z-index:60">
 
 <div id="dialogueBox">
-  <div id="dlgSpeaker">村長</div>
+  <img id="dlgPortrait" style="float:left;width:86px;height:104px;object-fit:cover;border-radius:10px;margin-right:12px"><div id="dlgSpeaker">村長</div>
   <div id="dlgText">對話內容...</div>
   <div id="dlgActions"></div>
 </div>
@@ -1258,6 +1258,9 @@ function openDialogueWithVoice(speaker, text, actionsHtml) {
   gameState.paused = true;
   document.getElementById('dialogueBox').style.display = 'block';
   document.getElementById('dlgSpeaker').innerText = speaker;
+  const pm={'村長':'elder.webp','阿爾文':'elder.webp','莉莉':'merchant.webp','行商':'merchant.webp','赫魯':'elder.webp','巨魔像':'boss.webp','守護者':'boss.webp','石碑':'background.webp','祭壇':'background.webp'};
+  let ps='background.webp';for(const k in pm)if(speaker.includes(k))ps=pm[k];
+  document.getElementById('dlgPortrait').src=ps;
   document.getElementById('dlgText').innerText = text;
   document.getElementById('dlgActions').innerHTML = actionsHtml;
   AudioEngine.speak(`${speaker}：${text}`);
@@ -2380,6 +2383,8 @@ function damageEnemy(en, index, rawDmg, knockback = false) {
   let dmg = Math.max(1, rawDmg - en.def);
   if (isCrit) dmg = Math.floor(dmg * 1.5);
   en.hp -= dmg;
+  const bp=document.getElementById('battlePortrait');bp.src=en.type==='boss_golem'?'boss.webp':'monsters.webp';bp.style.display='block';
+  clearTimeout(window._bpT);window._bpT=setTimeout(()=>bp.style.display='none',2200);
   en.hitFlash = 0.15;
   AudioEngine.sfxHit();
   addFloatingText(en.x, en.y - 20, isCrit ? `💥${dmg}!` : `-${dmg}`, isCrit ? '#ffd166' : '#ffffff');
